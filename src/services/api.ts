@@ -1,0 +1,531 @@
+const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
+const AUTH_API_BASE = import.meta.env.VITE_AUTH_API_URL || API_BASE
+const CHURCH_API_BASE = import.meta.env.VITE_CHURCH_API_URL || API_BASE
+const PEOPLE_API_BASE = import.meta.env.VITE_PEOPLE_API_URL || API_BASE
+const CONTRIBUTION_API_BASE = import.meta.env.VITE_CONTRIBUTION_API_URL || API_BASE
+const ANNOUNCEMENT_API_BASE = import.meta.env.VITE_ANNOUNCEMENT_API_URL || API_BASE
+const MEDIA_API_BASE = import.meta.env.VITE_MEDIA_API_URL || API_BASE
+const MESSAGING_API_BASE = import.meta.env.VITE_MESSAGING_API_URL || API_BASE
+const NOTIFICATION_API_BASE = import.meta.env.VITE_NOTIFICATION_API_URL || API_BASE
+const AUDIT_API_BASE = import.meta.env.VITE_AUDIT_API_URL || API_BASE
+const DASHBOARD_API_BASE = import.meta.env.VITE_DASHBOARD_API_URL || API_BASE
+const PAYMENT_API_BASE = import.meta.env.VITE_PAYMENT_API_URL || API_BASE
+const WORKFLOW_API_BASE = import.meta.env.VITE_WORKFLOW_API_URL || API_BASE
+
+interface ApiResponse<T = unknown> {
+  data?: T
+  error?: string
+}
+
+let isRefreshing = false
+let refreshQueue: Array<{ resolve: (token: string) => void; reject: (err: unknown) => void }> = []
+
+async function refreshAccessToken(): Promise<string | null> {
+  const refreshToken = localStorage.getItem('refreshToken')
+  if (!refreshToken) return null
+
+  try {
+    const res = await fetch(`${AUTH_API_BASE}/api/v1/auth/refresh`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    })
+    if (!res.ok) return null
+    const body = await res.json()
+    const authData = body?.data as { accessToken: string; refreshToken: string } | undefined
+    if (!authData?.accessToken) return null
+    localStorage.setItem('accessToken', authData.accessToken)
+    localStorage.setItem('refreshToken', authData.refreshToken)
+    return authData.accessToken
+  } catch {
+    return null
+  }
+}
+
+function processRefreshQueue(token: string | null) {
+  refreshQueue.forEach(({ resolve }) => resolve(token || ''))
+  refreshQueue = []
+}
+
+async function request<T>(
+  endpoint: string,
+  options: RequestInit = {},
+  baseUrl: string = API_BASE,
+): Promise<ApiResponse<T>> {
+  const token = localStorage.getItem('accessToken')
+  const isMultiPart = options.body instanceof FormData
+  const headers: Record<string, string> = {
+    ...(isMultiPart ? {} : { 'Content-Type': 'application/json' }),
+    ...(options.headers as Record<string, string>),
+  }
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`
+  }
+
+  try {
+    const res = await fetch(`${baseUrl}${endpoint}`, { ...options, headers })
+
+    if (res.status === 401 && !endpoint.includes('/auth/refresh') && !endpoint.includes('/auth/sign-in') && !endpoint.includes('/auth/sign-out')) {
+      if (!isRefreshing) {
+        isRefreshing = true
+        const newToken = await refreshAccessToken()
+        isRefreshing = false
+        processRefreshQueue(newToken)
+
+        if (newToken) {
+          headers['Authorization'] = `Bearer ${newToken}`
+          const retryRes = await fetch(`${baseUrl}${endpoint}`, { ...options, headers })
+          if (retryRes.status === 204) return {}
+          if (retryRes.ok) {
+            const data = await retryRes.json()
+            return { data }
+          }
+          return { error: 'Request failed after token refresh' }
+        }
+
+        localStorage.removeItem('accessToken')
+        localStorage.removeItem('refreshToken')
+        window.location.href = '/login'
+        return { error: 'Session expired. Please login again.' }
+      }
+
+      return new Promise((resolve, reject) => {
+        refreshQueue.push({ resolve, reject })
+      }).then(async (newToken: unknown) => {
+        headers['Authorization'] = `Bearer ${newToken}`
+        const retryRes = await fetch(`${baseUrl}${endpoint}`, { ...options, headers })
+        if (retryRes.status === 204) return {} as ApiResponse<T>
+        if (retryRes.ok) {
+          const data = await retryRes.json()
+          return { data } as ApiResponse<T>
+        }
+        return { error: 'Request failed after token refresh' } as ApiResponse<T>
+      })
+    }
+
+    if (res.status === 204) return {}
+
+    const text = await res.text()
+    let body: unknown
+    try {
+      body = JSON.parse(text)
+    } catch {
+      body = text
+    }
+    if (!res.ok) {
+      const serverMsg = (body as Record<string, unknown>)?.message as string || (body as Record<string, unknown>)?.error as string
+      if (serverMsg) return { error: serverMsg }
+      const statusMessages: Record<number, string> = {
+        400: 'Invalid request. Please check your input.',
+        401: 'Invalid username or password.',
+        403: 'Access denied.',
+        404: 'Service not available.',
+        409: 'Conflict. The request could not be processed.',
+        429: 'Too many requests. Please slow down.',
+      }
+      return { error: statusMessages[res.status] || `Request failed (${res.status})` }
+    }
+    return { data: (body as Record<string, unknown>)?.data as T ?? body as T }
+  } catch {
+    return { error: 'Network error. Please check your connection.' }
+  }
+}
+
+// ─── Dashboard ───
+
+export interface DashboardCounters {
+  dailyMessage: string | null
+  members: number
+  contributions: number
+  churches: number
+  projects: number
+  announcements: number
+}
+
+export const dashboardApi = {
+  getCounters() {
+    return request<DashboardCounters>('/api/v1/dashboard/counters', {}, DASHBOARD_API_BASE)
+  },
+}
+
+// ─── Auth (identity-service) ───
+
+export interface RegisterRequest {
+  username: string
+  password: string
+  phoneNumber?: string
+  baptismCardNumber?: string
+  churchId?: string
+}
+
+export interface LoginRequest {
+  username: string
+  password: string
+}
+
+export interface AuthResponse {
+  accessToken: string
+  refreshToken: string
+  tokenType: string
+  expiresIn: number
+}
+
+export interface RefreshTokenRequest {
+  refreshToken: string
+}
+
+export interface PasswordResetRequest {
+  phoneNumber: string
+}
+
+export interface PasswordResetConfirmRequest {
+  phoneNumber: string
+  otp: string
+  newPassword: string
+}
+
+export interface ProfileUpdateRequest {
+  firstName?: string
+  lastName?: string
+  email?: string
+  phoneNumber?: string
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string
+  newPassword: string
+}
+
+export interface ManagedUser {
+  id: string
+  username: string
+  roles: string[]
+  status: string
+  churchId: string
+  permissions: string[]
+}
+
+export const authApi = {
+  register(data: RegisterRequest) {
+    return request<{ message: string }>('/api/v1/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }, AUTH_API_BASE)
+  },
+
+  login(data: LoginRequest) {
+    return request<AuthResponse>('/api/v1/auth/sign-in', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }, AUTH_API_BASE)
+  },
+
+  refreshToken(data: RefreshTokenRequest) {
+    return request<AuthResponse>('/api/v1/auth/refresh', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }, AUTH_API_BASE)
+  },
+
+  logout(data: { accessToken: string; refreshToken: string }) {
+    return request('/api/v1/auth/sign-out', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }, AUTH_API_BASE)
+  },
+
+  requestPasswordReset(data: PasswordResetRequest) {
+    return request<{ message: string; expiresIn: number }>(
+      '/api/v1/auth/password-reset/request',
+      { method: 'POST', body: JSON.stringify(data) },
+      AUTH_API_BASE,
+    )
+  },
+
+  confirmPasswordReset(data: PasswordResetConfirmRequest) {
+    return request<{ message: string }>(
+      '/api/v1/auth/password-reset/confirm',
+      { method: 'POST', body: JSON.stringify(data) },
+      AUTH_API_BASE,
+    )
+  },
+
+  getRoles(userId: string) {
+    return request(`/api/v1/users/${userId}/roles`, {}, AUTH_API_BASE)
+  },
+  assignRole(userId: string, roleId: string) {
+    return request(`/api/v1/users/${userId}/roles`, { method: 'POST', body: JSON.stringify({ roleId }) }, AUTH_API_BASE)
+  },
+  revokeRole(userId: string, roleId: string) {
+    return request(`/api/v1/users/${userId}/roles/${roleId}`, { method: 'DELETE' }, AUTH_API_BASE)
+  },
+
+  listUsers() {
+    return request<ManagedUser[]>('/api/v1/users', {}, AUTH_API_BASE)
+  },
+
+  getProfile() {
+    return request<ProfileUpdateRequest & { username: string; roles: string[] }>('/api/v1/auth/profile', {}, AUTH_API_BASE)
+  },
+
+  updateProfile(data: ProfileUpdateRequest) {
+    return request<ProfileUpdateRequest>('/api/v1/auth/profile', { method: 'PUT', body: JSON.stringify(data) }, AUTH_API_BASE)
+  },
+
+  changePassword(data: ChangePasswordRequest) {
+    return request<{ message: string }>('/api/v1/auth/change-password', { method: 'PUT', body: JSON.stringify(data) }, AUTH_API_BASE)
+  },
+}
+
+// ─── Roles (auth-service) ───
+
+export interface Role {
+  id?: string
+  name: string
+  description?: string
+  permissions: string[]
+}
+
+export const rolesApi = {
+  list() {
+    return request<Role[]>('/api/v1/roles', {}, AUTH_API_BASE)
+  },
+  create(data: Omit<Role, 'id'>) {
+    return request<Role>('/api/v1/roles', { method: 'POST', body: JSON.stringify(data) }, AUTH_API_BASE)
+  },
+  update(id: string, data: Omit<Role, 'id'>) {
+    return request<Role>(`/api/v1/roles/${id}`, { method: 'PUT', body: JSON.stringify(data) }, AUTH_API_BASE)
+  },
+  delete(id: string) {
+    return request(`/api/v1/roles/${id}`, { method: 'DELETE' }, AUTH_API_BASE)
+  },
+}
+
+// ─── System Config (auth-service) ───
+
+export interface SystemConfig {
+  churchName: string
+  churchAddress: string
+  defaultCurrency: string
+  locale?: string
+}
+
+export const configApi = {
+  get() {
+    return request<SystemConfig>('/api/v1/system/config', {}, AUTH_API_BASE)
+  },
+  update(data: SystemConfig) {
+    return request<SystemConfig>('/api/v1/system/config', { method: 'PUT', body: JSON.stringify(data) }, AUTH_API_BASE)
+  },
+}
+
+// ─── Churches (church-service) ───
+
+export interface Church {
+  id: number
+  name: string
+  address: string
+  parentChurchId?: number | null
+}
+
+export interface ChurchRequest {
+  name: string
+  address: string
+  parentChurchId?: number | null
+}
+
+export interface PageResponse<T> {
+  content: T[]
+  totalPages: number
+  totalElements: number
+  number: number
+  size: number
+  last: boolean
+  first: boolean
+  empty: boolean
+}
+
+export const churchApi = {
+  list(page = 0, size = 10) {
+    return request<PageResponse<Church>>(`/api/v1/churches?page=${page}&size=${size}`, {}, CHURCH_API_BASE)
+  },
+  get(id: number) {
+    return request<Church>(`/api/v1/churches/${id}`, {}, CHURCH_API_BASE)
+  },
+  create(data: ChurchRequest) {
+    return request<Church>('/api/v1/churches', { method: 'POST', body: JSON.stringify(data) }, CHURCH_API_BASE)
+  },
+  update(id: number, data: ChurchRequest) {
+    return request<Church>(`/api/v1/churches/${id}`, { method: 'PUT', body: JSON.stringify(data) }, CHURCH_API_BASE)
+  },
+  delete(id: number) {
+    return request(`/api/v1/churches/${id}`, { method: 'DELETE' }, CHURCH_API_BASE)
+  },
+}
+
+// ─── People (people-service) ───
+
+export interface Person {
+  id: string
+  userId: string
+  firstName: string
+  middleName?: string
+  lastName: string
+  dateOfBirth: string
+  address: string
+  isBaptized: boolean
+  isCommunicant: boolean
+  gender: string
+  profilePhotoUrl?: string
+  phoneNumber?: string
+  email?: string
+  churchId: string
+}
+
+export const peopleApi = {
+  list(params?: { churchId?: string }) {
+    const query = params?.churchId ? `?churchId=${params.churchId}` : ''
+    return request<Person[]>(`/api/v1/people${query}`, {}, PEOPLE_API_BASE)
+  },
+  get(id: string) {
+    return request<Person>(`/api/v1/people/${id}`, {}, PEOPLE_API_BASE)
+  },
+  create(data: Partial<Person>) {
+    return request<Person>('/api/v1/people', { method: 'POST', body: JSON.stringify(data) }, PEOPLE_API_BASE)
+  },
+  update(id: string, data: Partial<Person>) {
+    return request<Person>(`/api/v1/people/${id}`, { method: 'PUT', body: JSON.stringify(data) }, PEOPLE_API_BASE)
+  },
+  delete(id: string) {
+    return request(`/api/v1/people/${id}`, { method: 'DELETE' }, PEOPLE_API_BASE)
+  },
+}
+
+// ─── Contributions (contribution-service) ───
+
+export const contributionApi = {
+  listRequests(params?: { churchId?: string }) {
+    const query = params?.churchId ? `?churchId=${params.churchId}` : ''
+    return request(`/api/v1/contribution-requests${query}`, {}, CONTRIBUTION_API_BASE)
+  },
+  getRequest(id: string) {
+    return request(`/api/v1/contribution-requests/${id}`, {}, CONTRIBUTION_API_BASE)
+  },
+  createRequest(data: Record<string, unknown>) {
+    return request('/api/v1/contribution-requests', { method: 'POST', body: JSON.stringify(data) }, CONTRIBUTION_API_BASE)
+  },
+  listContributions(params?: { churchId?: string }) {
+    const query = params?.churchId ? `?churchId=${params.churchId}` : ''
+    return request(`/api/v1/contributions${query}`, {}, CONTRIBUTION_API_BASE)
+  },
+  recordContribution(data: Record<string, unknown>) {
+    return request('/api/v1/contributions', { method: 'POST', body: JSON.stringify(data) }, CONTRIBUTION_API_BASE)
+  },
+}
+
+// ─── Announcements (announcement-service) ───
+
+export const announcementApi = {
+  list() {
+    return request('/api/v1/announcements', {}, ANNOUNCEMENT_API_BASE)
+  },
+  get(id: string) {
+    return request(`/api/v1/announcements/${id}`, {}, ANNOUNCEMENT_API_BASE)
+  },
+  create(data: Record<string, unknown>) {
+    return request('/api/v1/announcements', { method: 'POST', body: JSON.stringify(data) }, ANNOUNCEMENT_API_BASE)
+  },
+  update(id: string, data: Record<string, unknown>) {
+    return request(`/api/v1/announcements/${id}`, { method: 'PUT', body: JSON.stringify(data) }, ANNOUNCEMENT_API_BASE)
+  },
+  acknowledge(id: string) {
+    return request(`/api/v1/announcements/${id}/acknowledgments`, { method: 'POST' }, ANNOUNCEMENT_API_BASE)
+  },
+  listEvents() {
+    return request('/api/v1/events', {}, ANNOUNCEMENT_API_BASE)
+  },
+  createEvent(data: Record<string, unknown>) {
+    return request('/api/v1/events', { method: 'POST', body: JSON.stringify(data) }, ANNOUNCEMENT_API_BASE)
+  },
+}
+
+// ─── Media (media-service) ───
+
+export const mediaApi = {
+  listSermons() {
+    return request('/api/v1/sermons', {}, MEDIA_API_BASE)
+  },
+  getSermon(id: string) {
+    return request(`/api/v1/sermons/${id}`, {}, MEDIA_API_BASE)
+  },
+  createSermon(data: Record<string, unknown>) {
+    return request('/api/v1/sermons', { method: 'POST', body: JSON.stringify(data) }, MEDIA_API_BASE)
+  },
+  publishSermon(id: string) {
+    return request(`/api/v1/sermons/${id}/publish`, { method: 'POST' }, MEDIA_API_BASE)
+  },
+  listMediaAssets() {
+    return request('/api/v1/media-assets', {}, MEDIA_API_BASE)
+  },
+  uploadMediaAsset(data: Record<string, unknown>) {
+    return request('/api/v1/media-assets', { method: 'POST', body: JSON.stringify(data) }, MEDIA_API_BASE)
+  },
+}
+
+// ─── Messaging (messaging-service) ───
+
+export const messagingApi = {
+  listConversations(userId: string) {
+    return request(`/api/v1/users/${userId}/conversations`, {}, MESSAGING_API_BASE)
+  },
+  getMessages(conversationId: string) {
+    return request(`/api/v1/conversations/${conversationId}/messages`, {}, MESSAGING_API_BASE)
+  },
+  sendMessage(conversationId: string, data: Record<string, unknown>) {
+    return request(`/api/v1/conversations/${conversationId}/messages`, { method: 'POST', body: JSON.stringify(data) }, MESSAGING_API_BASE)
+  },
+  createConversation(data: Record<string, unknown>) {
+    return request('/api/v1/conversations', { method: 'POST', body: JSON.stringify(data) }, MESSAGING_API_BASE)
+  },
+}
+
+// ─── Notifications (notification-service) ───
+
+export const notificationApi = {
+  listTemplates() {
+    return request('/api/v1/notifications/templates', {}, NOTIFICATION_API_BASE)
+  },
+}
+
+// ─── Audit (audit-service) ───
+
+export const auditApi = {
+  listEvents() {
+    return request('/api/v1/audit-events', {}, AUDIT_API_BASE)
+  },
+}
+
+// ─── Payments (payment-service) ───
+
+export const paymentApi = {
+  initialize(data: Record<string, unknown>) {
+    return request('/api/v1/payments/initialize', { method: 'POST', body: JSON.stringify(data) }, PAYMENT_API_BASE)
+  },
+  getStatus(reference: string) {
+    return request(`/api/v1/payments/${reference}`, {}, PAYMENT_API_BASE)
+  },
+}
+
+// ─── Workflow (workflow-service) ───
+
+export const workflowApi = {
+  getPendingTasks() {
+    return request('/api/v1/workflows/tasks/my-pending', {}, WORKFLOW_API_BASE)
+  },
+  startWorkflow(data: Record<string, unknown>) {
+    return request('/api/v1/workflows/start', { method: 'POST', body: JSON.stringify(data) }, WORKFLOW_API_BASE)
+  },
+  takeAction(stepId: string, data: Record<string, unknown>) {
+    return request(`/api/v1/workflows/steps/${stepId}/action`, { method: 'POST', body: JSON.stringify(data) }, WORKFLOW_API_BASE)
+  },
+}

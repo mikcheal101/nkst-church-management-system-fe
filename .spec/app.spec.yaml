@@ -1,0 +1,214 @@
+version: "1.0.0"
+service:
+  name: "nkst-web"
+  type: "frontend"
+  framework: "React 19 + Vite + TypeScript"
+  port: 5173
+  dockerPort: 80
+
+  dependencies:
+    - name: "auth-service"
+      host: "auth-service"
+      port: 81
+      protocol: "HTTP/REST"
+      endpoints:
+        - "/api/v1/auth/register"
+        - "/api/v1/auth/sign-in"
+        - "/api/v1/auth/refresh"
+        - "/api/v1/auth/logout"
+        - "/api/v1/auth/password-reset/request"
+        - "/api/v1/auth/password-reset/confirm"
+    - name: "church-service"
+      host: "church-service"
+      port: 8082
+      protocol: "HTTP/REST"
+      endpoints:
+        - "/api/v1/churchs"
+    - name: "people-service"
+      host: "people-service"
+      port: 8083
+      protocol: "HTTP/REST"
+      endpoints:
+        - "/api/v1/people"
+    - name: "contribution-service"
+      host: "contribution-service"
+      port: 8084
+      protocol: "HTTP/REST"
+      endpoints:
+        - "/api/v1/contributions"
+        - "/api/v1/contribution-requests"
+    - name: "announcement-service"
+      host: "announcement-service"
+      port: 8085
+      protocol: "HTTP/REST"
+      endpoints:
+        - "/api/v1/announcements"
+        - "/api/v1/events"
+    - name: "media-service"
+      host: "media-service"
+      port: 8086
+      protocol: "HTTP/REST"
+      endpoints:
+        - "/api/v1/sermons"
+        - "/api/v1/media-assets"
+    - name: "messaging-service"
+      host: "messaging-service"
+      port: 8087
+      protocol: "HTTP/REST"
+      endpoints:
+        - "/api/v1/conversations"
+        - "/api/v1/users/{userId}/conversations"
+    - name: "notification-service"
+      host: "notification-service"
+      port: 8088
+      protocol: "HTTP/REST"
+      endpoints:
+        - "/api/v1/notifications/templates"
+    - name: "audit-service"
+      host: "audit-service"
+      port: 8089
+      protocol: "HTTP/REST"
+      endpoints:
+        - "/api/v1/audit-events"
+    - name: "payment-service"
+      host: "payment-service"
+      port: 8090
+      protocol: "HTTP/REST"
+      endpoints:
+        - "/api/v1/payments"
+    - name: "workflow-service"
+      host: "workflow-service"
+      port: 8091
+      protocol: "HTTP/REST"
+      endpoints:
+        - "/api/v1/workflows"
+
+  auth:
+    type: JWT
+    storage: localStorage
+    fields:
+      - accessToken
+      - refreshToken
+
+  pages:
+    - path: /login
+      name: Login
+      authRequired: false
+      description: User sign-in page
+      api:
+        - POST /api/v1/auth/sign-in
+    - path: /register
+      name: Register
+      authRequired: false
+      description: New user registration
+      api:
+        - POST /api/v1/auth/register
+    - path: /forgot-password
+      name: Forgot Password
+      authRequired: false
+      description: Request password reset OTP
+      api:
+        - POST /api/v1/auth/password-reset/request
+    - path: /reset-password
+      name: Reset Password
+      authRequired: false
+      description: Confirm OTP and set new password
+      api:
+        - POST /api/v1/auth/password-reset/confirm
+    - path: /dashboard
+      name: Dashboard
+      authRequired: true
+      description: Main dashboard after authentication
+    - path: /churches
+      name: Church Hierarchy
+      authRequired: true
+      roles: [CHURCH_SUPER_ADMIN]
+      description: Manage church hierarchy (Synod/District/Local)
+    - path: /people
+      name: People Directory
+      authRequired: true
+      roles: [CHURCH_ADMIN, CHURCH_SUPER_ADMIN]
+      description: Member directory and profiles
+    - path: /contributions
+      name: Contributions
+      authRequired: true
+      roles: [FINANCE_ADMIN, CHURCH_ADMIN]
+      description: Manage contributions and requests
+    - path: /announcements
+      name: Announcements
+      authRequired: true
+      roles: [COMMS_ADMIN, CHURCH_ADMIN]
+      description: Create and manage announcements
+    - path: /events
+      name: Events
+      authRequired: true
+      roles: [COMMS_ADMIN, CHURCH_ADMIN]
+      description: Create and manage events
+    - path: /sermons
+      name: Sermons
+      authRequired: true
+      roles: [COMMS_ADMIN, CHURCH_ADMIN]
+      description: Publish and manage sermons
+    - path: /media
+      name: Media Assets
+      authRequired: true
+      roles: [COMMS_ADMIN, CHURCH_ADMIN]
+      description: Manage media assets
+    - path: /messages
+      name: Messaging
+      authRequired: true
+      description: Direct messaging between members
+    - path: /notifications
+      name: Notifications
+      authRequired: true
+      roles: [CHURCH_ADMIN, CHURCH_SUPER_ADMIN]
+      description: Notification management
+    - path: /workflows
+      name: Approval Workflows
+      authRequired: true
+      roles: [CHURCH_ADMIN, CHURCH_SUPER_ADMIN]
+      description: Manage approval pipelines
+    - path: /audit-log
+      name: Audit Log
+      authRequired: true
+      roles: [CHURCH_ADMIN, CHURCH_SUPER_ADMIN]
+      description: View system audit log
+    - path: /payments
+      name: Payments
+      authRequired: true
+      roles: [FINANCE_ADMIN, CHURCH_ADMIN]
+      description: Payment transactions
+
+  routing:
+    type: client-side
+    library: react-router-dom v7
+    publicRoutes:
+      - /login
+      - /register
+      - /forgot-password
+      - /reset-password
+    protectedRoutes:
+      - /dashboard
+      - /churches
+      - /people
+      - /contributions
+      - /announcements
+      - /events
+      - /sermons
+      - /media
+      - /messages
+      - /notifications
+      - /workflows
+      - /audit-log
+      - /payments
+
+  i18n:
+    defaultLanguage: en
+    supportedLanguages: [en, ha, yo, tiv, fr, es]
+    library: i18next + react-i18next
+
+  deployment:
+    dockerfile: ./Dockerfile
+    nginx: ./nginx.conf
+    environment:
+      VITE_API_BASE_URL: http://localhost:8080
