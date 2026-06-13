@@ -1,7 +1,7 @@
-import { useState, useMemo, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
-import { useChurches, useCreateChurch, useUpdateChurch, useDeleteChurch } from '../hooks/useChurches'
+import { useChurches, useCreateChurch, useUpdateChurch, useDeleteChurch, useAllChurches } from '../hooks/useChurches'
 import { SearchableSelect } from '../shared/components'
 import type { Church, ChurchRequest } from '../services/api'
 
@@ -12,13 +12,13 @@ interface FormData {
 }
 
 const emptyForm: FormData = { name: '', address: '', parentChurchId: null }
-const ALL_SIZE = 200
 
 export default function Churches() {
   const { t } = useTranslation()
   const [page, setPage] = useState(0)
   const pageSize = 10
-  const { data, isLoading } = useChurches(0, ALL_SIZE)
+  const { data, isLoading } = useChurches(page, pageSize)
+  const { data: allData } = useAllChurches()
   const createMut = useCreateChurch()
   const updateMut = useUpdateChurch()
   const deleteMut = useDeleteChurch()
@@ -29,13 +29,10 @@ export default function Churches() {
   const [deleteTarget, setDeleteTarget] = useState<Church | null>(null)
   const [viewTarget, setViewTarget] = useState<Church | null>(null)
 
-  const allChurches = data?.content ?? []
-  const totalElements = allChurches.length
-  const totalPages = Math.max(1, Math.ceil(totalElements / pageSize))
-  const churches = useMemo(
-    () => allChurches.slice(page * pageSize, (page + 1) * pageSize),
-    [allChurches, page, pageSize],
-  )
+  const churches = data?.content ?? []
+  const totalElements = data?.totalElements ?? 0
+  const totalPages = data?.totalPages ?? 0
+  const allChurches = allData?.content ?? []
 
   function openCreate() {
     setEditTarget(null)
@@ -149,20 +146,35 @@ export default function Churches() {
             </tbody>
           </table>
 
-          {totalPages > 1 && (
-            <div className="pagination">
-              <button className="btn btn-sm btn-outline" disabled={page === 0} onClick={() => setPage(page - 1)}>
-                ← Previous
-              </button>
-              <span className="pagination-info">
-                Page {page + 1} of {totalPages}
-              </span>
-              <button className="btn btn-sm btn-outline" disabled={page >= totalPages - 1} onClick={() => setPage(page + 1)}>
-                Next →
-              </button>
-            </div>
-          )}
-          <p className="text-muted">Total: {totalElements} records</p>
+          <div className="pagination">
+            <button className="btn btn-sm btn-outline" disabled={totalPages <= 1 || page === 0} onClick={() => setPage(0)} title="First page">
+              «
+            </button>
+            <button className="btn btn-sm btn-outline" disabled={totalPages <= 1 || page === 0} onClick={() => setPage(page - 1)}>
+              ‹
+            </button>
+            {Array.from({ length: Math.max(totalPages, 1) }, (_, i) => i)
+              .filter((i) => totalPages <= 1 || i === 0 || i === totalPages - 1 || Math.abs(i - page) <= 1)
+              .map((i, idx, arr) => (
+                <span key={i} style={{ display: 'contents' }}>
+                  {totalPages > 1 && idx > 0 && arr[idx - 1] !== i - 1 && <span className="pagination-ellipsis">…</span>}
+                  <button
+                    className={`btn btn-sm ${i === page ? 'btn-primary' : 'btn-outline'}`}
+                    disabled={totalPages <= 1}
+                    onClick={() => setPage(i)}
+                  >
+                    {i + 1}
+                  </button>
+                </span>
+              ))}
+            <button className="btn btn-sm btn-outline" disabled={totalPages <= 1 || page >= totalPages - 1} onClick={() => setPage(page + 1)}>
+              ›
+            </button>
+            <button className="btn btn-sm btn-outline" disabled={totalPages <= 1 || page >= totalPages - 1} onClick={() => setPage(totalPages - 1)} title="Last page">
+              »
+            </button>
+            <span className="pagination-info">{totalElements} record{totalElements !== 1 ? 's' : ''}</span>
+          </div>
         </div>
       )}
 

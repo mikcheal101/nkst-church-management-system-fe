@@ -645,6 +645,44 @@
 .data-table tr.clickable { cursor: pointer; }
 .data-table tr.clickable:hover { background: var(--color-bg); }
 .table-actions { display: flex; gap: 0.5rem; }
+
+/* ── Pagination ── */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 1rem 0;
+  flex-wrap: wrap;
+}
+.pagination .btn {
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+}
+.pagination .btn-primary {
+  background: var(--color-primary);
+  color: #fff;
+  border-color: var(--color-primary);
+}
+.pagination-info {
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+  margin-left: 0.5rem;
+  white-space: nowrap;
+}
+.pagination-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+
 .table-loading, .table-empty, .empty-state {
   text-align: center; padding: 3rem 1rem;
   color: var(--color-text-secondary); font-size: 0.9375rem;
