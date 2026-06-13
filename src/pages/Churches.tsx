@@ -1,8 +1,9 @@
-import { useState, useEffect, type FormEvent } from 'react'
+import { useState, useMemo, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
-import { churchApi, type Church } from '../services/api'
+import { useChurches, useCreateChurch, useUpdateChurch, useDeleteChurch } from '../hooks/useChurches'
 import { SearchableSelect } from '../shared/components'
+import type { Church, ChurchRequest } from '../services/api'
 
 interface FormData {
   name: string
@@ -11,52 +12,34 @@ interface FormData {
 }
 
 const emptyForm: FormData = { name: '', address: '', parentChurchId: null }
+const ALL_SIZE = 200
 
 export default function Churches() {
   const { t } = useTranslation()
-  const [churches, setChurches] = useState<Church[]>([])
-  const [allChurches, setAllChurches] = useState<Church[]>([])
-  const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(0)
-  const [totalPages, setTotalPages] = useState(0)
-  const [totalElements, setTotalElements] = useState(0)
+  const pageSize = 10
+  const { data, isLoading } = useChurches(0, ALL_SIZE)
+  const createMut = useCreateChurch()
+  const updateMut = useUpdateChurch()
+  const deleteMut = useDeleteChurch()
+
   const [showForm, setShowForm] = useState(false)
   const [editTarget, setEditTarget] = useState<Church | null>(null)
   const [form, setForm] = useState<FormData>(emptyForm)
-  const [saving, setSaving] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Church | null>(null)
-  const pageSize = 10
+  const [viewTarget, setViewTarget] = useState<Church | null>(null)
 
-  async function load(p = page) {
-    setLoading(true)
-    const res = await churchApi.list(p, pageSize)
-    if (res.data) {
-      setChurches(res.data.content)
-      setTotalPages(res.data.totalPages)
-      setTotalElements(res.data.totalElements)
-      setPage(res.data.number)
-    }
-    setLoading(false)
-  }
-
-  async function loadAllChurches() {
-    const res = await churchApi.list(0, 200)
-    if (res.data) {
-      setAllChurches(res.data.content)
-    }
-  }
-
-  useEffect(() => { load(0); loadAllChurches() }, [])
-
-  function goToPage(p: number) {
-    setPage(p)
-    load(p)
-  }
+  const allChurches = data?.content ?? []
+  const totalElements = allChurches.length
+  const totalPages = Math.max(1, Math.ceil(totalElements / pageSize))
+  const churches = useMemo(
+    () => allChurches.slice(page * pageSize, (page + 1) * pageSize),
+    [allChurches, page, pageSize],
+  )
 
   function openCreate() {
     setEditTarget(null)
     setForm(emptyForm)
-    loadAllChurches()
     setShowForm(true)
   }
 
@@ -65,9 +48,8 @@ export default function Churches() {
     setForm({
       name: church.name,
       address: church.address,
-      parentChurchId: church.parentChurchId ?? null,
+      parentChurchId: church.parentChurch?.id ?? church.parentChurchId ?? null,
     })
-    loadAllChurches()
     setShowForm(true)
   }
 
@@ -77,49 +59,44 @@ export default function Churches() {
       toast.error(t('validation.requiredFields'))
       return
     }
-    setSaving(true)
-
-    const data = {
+    const payload: ChurchRequest = {
       name: form.name.trim(),
       address: form.address.trim(),
       parentChurchId: form.parentChurchId,
     }
-
-    if (editTarget) {
-      const res = await churchApi.update(editTarget.id, data)
-      setSaving(false)
-      if (res.error) {
-        toast.error(res.error)
-        return
+    try {
+      if (editTarget) {
+        await updateMut.mutateAsync({ id: editTarget.id, data: payload })
+        toast.success(t('common.success'))
+      } else {
+        await createMut.mutateAsync(payload)
+        toast.success(t('churches.createSuccess'))
       }
-      toast.success(t('common.success'))
-    } else {
-      const res = await churchApi.create(data)
-      setSaving(false)
-      if (res.error) {
-        toast.error(res.error)
-        return
-      }
-      toast.success(t('churches.createSuccess'))
+      setShowForm(false)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Operation failed')
     }
-
-    setShowForm(false)
-    load()
   }
 
   async function handleDelete() {
     if (!deleteTarget) return
-    const res = await churchApi.delete(deleteTarget.id)
-    if (res.error) toast.error(res.error)
-    else toast.success(t('common.success'))
-    setDeleteTarget(null)
-    load()
+    try {
+      await deleteMut.mutateAsync(deleteTarget.id)
+      toast.success(t('common.success'))
+      setDeleteTarget(null)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Delete failed')
+    }
   }
 
   function parentName(church: Church): string {
-    if (!church.parentChurchId) return '—'
-    const parent = allChurches.find((c) => c.id === church.parentChurchId)
-    return parent?.name || `#${church.parentChurchId}`
+    if (church.parentChurch) return church.parentChurch.name
+    if (church.parentChurchId) {
+      const parent = allChurches.find((c) => c.id === church.parentChurchId)
+      if (parent) return parent.name
+      return `#${church.parentChurchId}`
+    }
+    return '—'
   }
 
   return (
@@ -132,7 +109,7 @@ export default function Churches() {
         <button className="btn btn-primary" onClick={openCreate}>{t('churches.createChurch')}</button>
       </div>
 
-      {!loading && (
+      {!isLoading && (
         <div className="church-list-container">
           <table className="data-table">
             <thead>
@@ -154,13 +131,18 @@ export default function Churches() {
                   <td>{church.name}</td>
                   <td>{church.address}</td>
                   <td>{parentName(church)}</td>
-                  <td className="cell-actions">
-                    <button className="btn btn-sm btn-outline" onClick={() => openEdit(church)}>
-                      {t('common.edit')}
-                    </button>
-                    <button className="btn btn-sm btn-outline" style={{ color: 'var(--color-error)' }} onClick={() => setDeleteTarget(church)}>
-                      {t('common.delete')}
-                    </button>
+                  <td>
+                    <div className="table-actions">
+                      <button className="btn btn-sm btn-outline" onClick={() => setViewTarget(church)} title={t('common.view')}>
+                        👁️
+                      </button>
+                      <button className="btn btn-sm btn-outline" onClick={() => openEdit(church)} title={t('common.edit')}>
+                        ✏️
+                      </button>
+                      <button className="btn btn-sm btn-outline" style={{ color: 'var(--color-error)' }} onClick={() => setDeleteTarget(church)} title={t('common.delete')}>
+                        🗑️
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -169,13 +151,13 @@ export default function Churches() {
 
           {totalPages > 1 && (
             <div className="pagination">
-              <button className="btn btn-sm btn-outline" disabled={page === 0} onClick={() => goToPage(page - 1)}>
+              <button className="btn btn-sm btn-outline" disabled={page === 0} onClick={() => setPage(page - 1)}>
                 ← Previous
               </button>
               <span className="pagination-info">
                 Page {page + 1} of {totalPages}
               </span>
-              <button className="btn btn-sm btn-outline" disabled={page >= totalPages - 1} onClick={() => goToPage(page + 1)}>
+              <button className="btn btn-sm btn-outline" disabled={page >= totalPages - 1} onClick={() => setPage(page + 1)}>
                 Next →
               </button>
             </div>
@@ -184,7 +166,7 @@ export default function Churches() {
         </div>
       )}
 
-      {loading && <div className="text-center py-2">{t('common.loading')}</div>}
+      {isLoading && <div className="text-center py-2">{t('common.loading')}</div>}
 
       {showForm && (
         <div className="dialog-overlay" onClick={() => { setShowForm(false); setEditTarget(null) }}>
@@ -211,7 +193,9 @@ export default function Churches() {
               </div>
               <div className="dialog-actions">
                 <button type="button" className="btn btn-outline" onClick={() => { setShowForm(false); setEditTarget(null) }}>{t('common.cancel')}</button>
-                <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? t('common.loading') : t('common.save')}</button>
+                <button type="submit" className="btn btn-primary" disabled={updateMut.isPending || createMut.isPending}>
+                  {updateMut.isPending || createMut.isPending ? t('common.loading') : t('common.save')}
+                </button>
               </div>
             </form>
           </div>
@@ -226,6 +210,71 @@ export default function Churches() {
             <div className="dialog-actions">
               <button className="btn btn-outline" onClick={() => setDeleteTarget(null)}>{t('common.cancel')}</button>
               <button className="btn btn-primary" style={{ background: 'var(--color-error)', borderColor: 'var(--color-error)' }} onClick={handleDelete}>{t('common.confirm')}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {viewTarget && (
+        <div className="dialog-overlay" onClick={() => setViewTarget(null)}>
+          <div className="dialog dialog-lg church-detail-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="church-detail-header">
+              <span className="church-detail-badge">#{viewTarget.id}</span>
+              <h3>{viewTarget.name}</h3>
+              <button className="btn btn-sm btn-ghost close-btn" onClick={() => setViewTarget(null)}>✕</button>
+            </div>
+
+            <div className="church-detail-body">
+              <div className="detail-section">
+                <h4 className="detail-section-title">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  Location
+                </h4>
+                <div className="detail-grid">
+                  <div className="detail-item">
+                    <span className="detail-label">{t('churches.address')}</span>
+                    <span className="detail-value">{viewTarget.address}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="detail-section">
+                <h4 className="detail-section-title">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                  Parent Church
+                </h4>
+                {viewTarget.parentChurch ? (
+                  <div className="detail-card">
+                    <div className="detail-card-header">
+                      <span className="detail-card-icon">⛪</span>
+                      <div>
+                        <span className="detail-card-title">{viewTarget.parentChurch.name}</span>
+                        <span className="detail-card-subtitle">{viewTarget.parentChurch.address}</span>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <span className="detail-value muted">—</span>
+                )}
+              </div>
+
+              {viewTarget.pastors && viewTarget.pastors.length > 0 && (
+                <div className="detail-section">
+                  <h4 className="detail-section-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    Pastors
+                  </h4>
+                  <div className="pastor-list">
+                    {viewTarget.pastors.map((p: any) => (
+                      <div key={p.id ?? p.name} className="pastor-chip">{p.name}</div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="church-detail-footer">
+              <button className="btn btn-outline" onClick={() => setViewTarget(null)}>{t('common.close')}</button>
             </div>
           </div>
         </div>

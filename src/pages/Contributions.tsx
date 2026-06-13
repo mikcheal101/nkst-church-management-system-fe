@@ -1,71 +1,49 @@
-import { useState, useEffect, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { contributionApi } from '../services/api'
+import toast from 'react-hot-toast'
+import { useContributionsList, useRecordContribution } from '../hooks/useContributions'
 import DataTable from '../shared/components/DataTable'
 
 const contributionTypes = ['tithe', 'offering', 'firstFruit', 'thanksgiving', 'buildingFund', 'mission', 'other']
 const currencies = ['NGN', 'USD']
 
-interface ContributionRecord {
-  id: string
-  amount: number
-  currency: string
-  type: string
-  notes?: string
-  createdAt: string
-  contributorName?: string
-}
-
 export default function Contributions() {
   const { t } = useTranslation()
-  const [records, setRecords] = useState<ContributionRecord[]>([])
-  const [loading, setLoading] = useState(true)
+  const { data: records = [], isLoading } = useContributionsList()
+  const recordMut = useRecordContribution()
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ amount: '', currency: 'NGN', type: 'tithe', notes: '', contributorName: '' })
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
-
-  async function load() {
-    setLoading(true)
-    const res = await contributionApi.listContributions()
-    if (res.data) setRecords(res.data as ContributionRecord[])
-    setLoading(false)
-  }
-
-  useEffect(() => { load() }, [])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!form.amount || !form.contributorName.trim()) {
-      setError(t('validation.requiredFields'))
+      toast.error(t('validation.requiredFields'))
       return
     }
-    setSaving(true)
-    setError('')
-    const res = await contributionApi.recordContribution({
-      amount: parseFloat(form.amount),
-      currency: form.currency,
-      type: form.type,
-      notes: form.notes,
-      contributorName: form.contributorName,
-    })
-    if (res.error) setError(res.error)
-    else setSuccess(t('contributions.createSuccess'))
-    setSaving(false)
-    setShowForm(false)
-    setForm({ amount: '', currency: 'NGN', type: 'tithe', notes: '', contributorName: '' })
-    load()
+    try {
+      await recordMut.mutateAsync({
+        amount: parseFloat(form.amount),
+        currency: form.currency,
+        type: form.type,
+        notes: form.notes,
+        contributorName: form.contributorName,
+      })
+      toast.success(t('contributions.createSuccess'))
+      setShowForm(false)
+      setForm({ amount: '', currency: 'NGN', type: 'tithe', notes: '', contributorName: '' })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Record failed')
+    }
   }
 
   const columns = [
     { key: 'contributorName', header: t('contributions.member') },
     {
       key: 'amount', header: t('contributions.amount'),
-      render: (r: ContributionRecord) => `${r.currency} ${r.amount.toLocaleString()}`,
+      render: (r: any) => `${r.currency} ${r.amount?.toLocaleString()}`,
     },
-    { key: 'type', header: t('contributions.type'), render: (r: ContributionRecord) => t(`contributions.${r.type}`) },
-    { key: 'createdAt', header: t('contributions.date'), render: (r: ContributionRecord) => new Date(r.createdAt).toLocaleDateString() },
+    { key: 'type', header: t('contributions.type'), render: (r: any) => t(`contributions.${r.type}`) },
+    { key: 'createdAt', header: t('contributions.date'), render: (r: any) => new Date(r.createdAt).toLocaleDateString() },
     { key: 'notes', header: t('contributions.notes') },
   ]
 
@@ -79,10 +57,7 @@ export default function Contributions() {
         <button className="btn btn-primary" onClick={() => setShowForm(true)}>{t('contributions.newContribution')}</button>
       </div>
 
-      {error && <div className="alert alert-error">{error}</div>}
-      {success && <div className="alert alert-success">{success}</div>}
-
-      <DataTable columns={columns as any} data={records as any} loading={loading} />
+      <DataTable columns={columns as any} data={records as any} loading={isLoading} />
 
       {showForm && (
         <div className="dialog-overlay" onClick={() => setShowForm(false)}>
@@ -119,7 +94,9 @@ export default function Contributions() {
               </div>
               <div className="dialog-actions">
                 <button type="button" className="btn btn-outline" onClick={() => setShowForm(false)}>{t('common.cancel')}</button>
-                <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? t('common.loading') : t('common.save')}</button>
+                <button type="submit" className="btn btn-primary" disabled={recordMut.isPending}>
+                  {recordMut.isPending ? t('common.loading') : t('common.save')}
+                </button>
               </div>
             </form>
           </div>

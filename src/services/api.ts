@@ -12,7 +12,7 @@ const DASHBOARD_API_BASE = import.meta.env.VITE_DASHBOARD_API_URL || API_BASE
 const PAYMENT_API_BASE = import.meta.env.VITE_PAYMENT_API_URL || API_BASE
 const WORKFLOW_API_BASE = import.meta.env.VITE_WORKFLOW_API_URL || API_BASE
 
-interface ApiResponse<T = unknown> {
+export interface ApiResponse<T = unknown> {
   data?: T
   error?: string
 }
@@ -326,6 +326,7 @@ export interface Church {
   name: string
   address: string
   parentChurchId?: number | null
+  parentChurch?: Church | null
 }
 
 export interface ChurchRequest {

@@ -12,6 +12,7 @@
     "test:ui": "vitest --ui"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.101.0",
     "bootstrap": "^4.6.2",
     "i18next": "^24.2.0",
     "react": "^19.0.0",

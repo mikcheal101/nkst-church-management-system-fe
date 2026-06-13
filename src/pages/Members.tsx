@@ -1,8 +1,10 @@
-import { useState, useEffect, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { peopleApi, type Person } from '../services/api'
+import toast from 'react-hot-toast'
+import { usePeopleList, useCreatePerson, useUpdatePerson, useDeletePerson } from '../hooks/usePeople'
 import DataTable from '../shared/components/DataTable'
 import ConfirmDialog from '../shared/components/ConfirmDialog'
+import type { Person } from '../services/api'
 
 interface FormData {
   firstName: string
@@ -17,69 +19,59 @@ const emptyForm: FormData = { firstName: '', lastName: '', email: '', phoneNumbe
 
 export default function Members() {
   const { t } = useTranslation()
-  const [members, setMembers] = useState<Person[]>([])
-  const [loading, setLoading] = useState(true)
+  const { data: members = [], isLoading } = usePeopleList()
+  const createMut = useCreatePerson()
+  const updateMut = useUpdatePerson()
+  const deleteMut = useDeletePerson()
+
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Person | null>(null)
   const [form, setForm] = useState<FormData>(emptyForm)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
-  const [deleteTarget, setDeleteTarget] = useState<Person | null>(null)
-
-  async function load() {
-    setLoading(true)
-    const res = await peopleApi.list()
-    if (res.data) setMembers(res.data as Person[])
-    setLoading(false)
-  }
-
-  useEffect(() => { load() }, [])
 
   function openCreate() {
     setEditing(null)
     setForm(emptyForm)
     setShowForm(true)
-    setError('')
   }
 
   function openEdit(m: Person) {
     setEditing(m)
     setForm({ firstName: m.firstName, lastName: m.lastName, email: m.email || '', phoneNumber: m.phoneNumber || '', gender: m.gender, address: m.address })
     setShowForm(true)
-    setError('')
   }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!form.firstName.trim() || !form.lastName.trim()) {
-      setError(t('validation.requiredFields'))
+      toast.error(t('validation.requiredFields'))
       return
     }
-    setSaving(true)
-    setError('')
-    if (editing) {
-      const res = await peopleApi.update(editing.id, form)
-      if (res.error) setError(res.error)
-      else setSuccess(t('members.updateSuccess'))
-    } else {
-      const res = await peopleApi.create(form)
-      if (res.error) setError(res.error)
-      else setSuccess(t('members.createSuccess'))
+    try {
+      if (editing) {
+        await updateMut.mutateAsync({ id: editing.id, data: form })
+        toast.success(t('members.updateSuccess'))
+      } else {
+        await createMut.mutateAsync(form)
+        toast.success(t('members.createSuccess'))
+      }
+      setShowForm(false)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Operation failed')
     }
-    setSaving(false)
-    setShowForm(false)
-    load()
   }
 
   async function handleDelete() {
     if (!deleteTarget) return
-    const res = await peopleApi.delete(deleteTarget.id)
-    if (res.error) setError(res.error)
-    else setSuccess(t('members.deleteSuccess'))
-    setDeleteTarget(null)
-    load()
+    try {
+      await deleteMut.mutateAsync(deleteTarget.id)
+      toast.success(t('members.deleteSuccess'))
+      setDeleteTarget(null)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Delete failed')
+    }
   }
+
+  const [deleteTarget, setDeleteTarget] = useState<Person | null>(null)
 
   const columns = [
     { key: 'firstName', header: t('members.firstName'), render: (m: Person) => `${m.firstName} ${m.lastName}` },
@@ -107,10 +99,7 @@ export default function Members() {
         <button className="btn btn-primary" onClick={openCreate}>{t('members.addMember')}</button>
       </div>
 
-      {error && <div className="alert alert-error">{error}</div>}
-      {success && <div className="alert alert-success">{success}</div>}
-
-      <DataTable columns={columns as any} data={members as any} loading={loading} />
+      <DataTable columns={columns as any} data={members as any} loading={isLoading} />
 
       {showForm && (
         <div className="dialog-overlay" onClick={() => setShowForm(false)}>
@@ -152,7 +141,9 @@ export default function Members() {
               </div>
               <div className="dialog-actions">
                 <button type="button" className="btn btn-outline" onClick={() => setShowForm(false)}>{t('common.cancel')}</button>
-                <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? t('common.loading') : t('common.save')}</button>
+                <button type="submit" className="btn btn-primary" disabled={createMut.isPending || updateMut.isPending}>
+                  {createMut.isPending || updateMut.isPending ? t('common.loading') : t('common.save')}
+                </button>
               </div>
             </form>
           </div>

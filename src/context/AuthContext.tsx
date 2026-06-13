@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react'
-import { authApi, type AuthResponse } from '../services/api'
+import { createContext, useContext, useEffect, useCallback, type ReactNode } from 'react'
+import { useLogin, useLogout } from '../hooks/useAuth'
 
 interface User {
   username: string
@@ -33,43 +33,55 @@ function parseToken(token: string): User | null {
   }
 }
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(() => {
-    const token = localStorage.getItem('accessToken')
-    return token ? parseToken(token) : null
-  })
-  const [loading, setLoading] = useState(true)
+function readUser(): User | null {
+  const token = localStorage.getItem('accessToken')
+  return token ? parseToken(token) : null
+}
 
-  useEffect(() => {
-    const token = localStorage.getItem('accessToken')
-    if (token) {
-      const u = parseToken(token)
-      setUser(u)
-    }
-    setLoading(false)
-  }, [])
+function persistTokens(raw: unknown) {
+  const d = raw as Record<string, string> | undefined
+  const accessToken = d?.accessToken ?? d?.token ?? ''
+  const refreshToken = d?.refreshToken ?? ''
+  if (accessToken) localStorage.setItem('accessToken', accessToken)
+  if (refreshToken) localStorage.setItem('refreshToken', refreshToken)
+}
+
+function clearTokens() {
+  localStorage.removeItem('accessToken')
+  localStorage.removeItem('refreshToken')
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const loginMut = useLogin()
+  const logoutMut = useLogout()
+
+  const user = readUser()
+  const loading = false
 
   const login = useCallback(async (username: string, password: string): Promise<string | null> => {
-    const res = await authApi.login({ username, password })
-    if (res.error) return res.error
-    const raw = res.data
-    const accessToken = typeof raw === 'string' ? raw : (raw as AuthResponse)?.accessToken ?? (raw as Record<string, string>)?.token
-    const refreshToken = typeof raw === 'string' ? raw : (raw as AuthResponse)?.refreshToken
-    if (!accessToken) return 'Invalid response from server'
-    localStorage.setItem('accessToken', accessToken)
-    localStorage.setItem('refreshToken', refreshToken)
-    setUser(parseToken(accessToken))
-    return null
-  }, [])
+    try {
+      const data = await loginMut.mutateAsync({ username, password })
+      persistTokens(data)
+      const parsed = parseToken(localStorage.getItem('accessToken') || '')
+      if (parsed) {
+        window.location.reload()
+      }
+      return null
+    } catch (err) {
+      return err instanceof Error ? err.message : 'Login failed'
+    }
+  }, [loginMut])
 
   const logout = useCallback(async () => {
     const accessToken = localStorage.getItem('accessToken') || ''
     const refreshToken = localStorage.getItem('refreshToken') || ''
-    await authApi.logout({ accessToken, refreshToken })
-    localStorage.removeItem('accessToken')
-    localStorage.removeItem('refreshToken')
-    setUser(null)
-  }, [])
+    try {
+      await logoutMut.mutateAsync({ accessToken, refreshToken })
+    } catch {
+    }
+    clearTokens()
+    window.location.href = '/login'
+  }, [logoutMut])
 
   return (
     <AuthContext.Provider value={{ user, loading, login, logout }}>

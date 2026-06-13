@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { authApi } from '../services/api'
+import toast from 'react-hot-toast'
+import { useRequestPasswordReset } from '../hooks/useAuth'
 import AuthLayout from '../components/AuthLayout'
 
 export default function ForgotPassword() {
@@ -10,7 +11,7 @@ export default function ForgotPassword() {
   const [phoneNumber, setPhoneNumber] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [submitting, setSubmitting] = useState(false)
+  const mut = useRequestPasswordReset()
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -22,15 +23,13 @@ export default function ForgotPassword() {
       return
     }
 
-    setSubmitting(true)
-    const res = await authApi.requestPasswordReset({ phoneNumber: phoneNumber.trim() })
-    if (res.error) {
-      setError(res.error)
-    } else {
+    try {
+      await mut.mutateAsync({ phoneNumber: phoneNumber.trim() })
       setSuccess(t('auth.otpSent'))
       setTimeout(() => navigate(`/reset-password?phone=${encodeURIComponent(phoneNumber.trim())}`), 1500)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Request failed')
     }
-    setSubmitting(false)
   }
 
   return (
@@ -53,8 +52,8 @@ export default function ForgotPassword() {
             autoFocus
           />
         </div>
-        <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
-          {submitting ? t('auth.sendingOtp') : t('auth.sendOtp')}
+        <button type="submit" className="btn btn-primary btn-full" disabled={mut.isPending}>
+          {mut.isPending ? t('auth.sendingOtp') : t('auth.sendOtp')}
         </button>
         <p className="auth-footer-text">
           <Link to="/login">{t('auth.backToSignIn')}</Link>

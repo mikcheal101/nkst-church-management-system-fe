@@ -1,7 +1,11 @@
-import { useState, useEffect, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import toast from 'react-hot-toast'
 import { useAuth } from '../context/AuthContext'
-import { rolesApi, configApi, authApi, type Role, type SystemConfig, type ManagedUser } from '../services/api'
+import { useRolesList, useCreateRole, useUpdateRole, useDeleteRole } from '../hooks/useRoles'
+import { useUsers, useRegister, useAssignRole } from '../hooks/useAuth'
+import { useConfig, useUpdateConfig } from '../hooks/useConfig'
+import type { SystemConfig } from '../services/api'
 
 const allPermissions = [
   'members.view', 'members.create', 'members.edit', 'members.delete',
@@ -47,26 +51,15 @@ export default function Settings() {
 
 function RolesPanel() {
   const { t } = useTranslation()
-  const [roles, setRoles] = useState<Role[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const { data: roles = [], isLoading, error: queryError } = useRolesList()
+  const createMut = useCreateRole()
+  const updateMut = useUpdateRole()
+  const deleteMut = useDeleteRole()
   const [showDialog, setShowDialog] = useState(false)
-  const [editingRole, setEditingRole] = useState<Role | null>(null)
+  const [editingRole, setEditingRole] = useState<any | null>(null)
   const [roleName, setRoleName] = useState('')
   const [roleDesc, setRoleDesc] = useState('')
   const [selectedPerms, setSelectedPerms] = useState<string[]>([])
-  const [saving, setSaving] = useState(false)
-
-  useEffect(() => { loadRoles() }, [])
-
-  async function loadRoles() {
-    setLoading(true)
-    setError('')
-    const res = await rolesApi.list()
-    if (res.error) setError(res.error)
-    else setRoles(res.data || [])
-    setLoading(false)
-  }
 
   function togglePerm(perm: string) {
     setSelectedPerms((prev) => prev.includes(perm) ? prev.filter((p) => p !== perm) : [...prev, perm])
@@ -80,7 +73,7 @@ function RolesPanel() {
     setShowDialog(true)
   }
 
-  function openEdit(role: Role) {
+  function openEdit(role: any) {
     setEditingRole(role)
     setRoleName(role.name)
     setRoleDesc(role.description || '')
@@ -91,30 +84,33 @@ function RolesPanel() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!roleName.trim()) return
-    setSaving(true)
     const payload = { name: roleName.trim(), description: roleDesc.trim(), permissions: selectedPerms }
-    if (editingRole && editingRole.id) {
-      const res = await rolesApi.update(editingRole.id, payload)
-      if (res.error) setError(res.error)
-      else await loadRoles()
-    } else {
-      const res = await rolesApi.create(payload)
-      if (res.error) setError(res.error)
-      else await loadRoles()
+    try {
+      if (editingRole && editingRole.id) {
+        await updateMut.mutateAsync({ id: editingRole.id, data: payload })
+        toast.success('Role updated')
+      } else {
+        await createMut.mutateAsync(payload as any)
+        toast.success('Role created')
+      }
+      setShowDialog(false)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Operation failed')
     }
-    setSaving(false)
-    setShowDialog(false)
   }
 
-  async function handleDelete(role: Role) {
+  async function handleDelete(role: any) {
     if (!role.id) return
     if (!window.confirm(t('common.confirm'))) return
-    const res = await rolesApi.delete(role.id)
-    if (res.error) setError(res.error)
-    else await loadRoles()
+    try {
+      await deleteMut.mutateAsync(role.id)
+      toast.success('Role deleted')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Delete failed')
+    }
   }
 
-  if (loading) return <div className="table-loading">{t('common.loading')}</div>
+  if (isLoading) return <div className="table-loading">{t('common.loading')}</div>
 
   return (
     <div>
@@ -123,12 +119,12 @@ function RolesPanel() {
         <button className="btn btn-primary btn-sm" onClick={openAdd}>{t('settings.addRole')}</button>
       </div>
 
-      {error && <div className="alert alert-error" style={{ marginBottom: '1rem' }}>{error}</div>}
+      {queryError && <div className="alert alert-error" style={{ marginBottom: '1rem' }}>{queryError instanceof Error ? queryError.message : 'Error loading roles'}</div>}
 
       {roles.length === 0 && <div className="empty-state">{t('common.noData')}</div>}
 
       <div className="role-list">
-        {roles.map((role) => (
+        {roles.map((role: any) => (
           <div key={role.id || role.name} className="role-card">
             <div className="role-card-header">
               <div>
@@ -141,7 +137,7 @@ function RolesPanel() {
               </div>
             </div>
             <div className="permission-tags">
-              {role.permissions.map((p) => <span key={p} className="permission-tag">{p}</span>)}
+              {role.permissions.map((p: string) => <span key={p} className="permission-tag">{p}</span>)}
             </div>
           </div>
         ))}
@@ -173,8 +169,8 @@ function RolesPanel() {
               </div>
               <div className="dialog-actions">
                 <button type="button" className="btn btn-outline" onClick={() => setShowDialog(false)}>{t('common.cancel')}</button>
-                <button type="submit" className="btn btn-primary" disabled={saving}>
-                  {saving ? t('common.saving') : t('common.save')}
+                <button type="submit" className="btn btn-primary" disabled={createMut.isPending || updateMut.isPending}>
+                  {createMut.isPending || updateMut.isPending ? t('common.saving') : t('common.save')}
                 </button>
               </div>
             </form>
@@ -184,8 +180,6 @@ function RolesPanel() {
     </div>
   )
 }
-
-// ─── Users Panel ───
 
 const roleLabels: Record<string, string> = {
   SYSTEM_ADMIN: 'System Admin',
@@ -201,37 +195,23 @@ function UsersPanel() {
   const { t } = useTranslation()
   const { user: currentUser } = useAuth()
   const churchId = currentUser?.churchId ?? ''
+  const { data: users = [], isLoading, error: queryError } = useUsers()
+  const registerMut = useRegister()
+  const assignRoleMut = useAssignRole()
 
-  const [users, setUsers] = useState<ManagedUser[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [editingUser, setEditingUser] = useState<ManagedUser | null>(null)
+  const [editingUser, setEditingUser] = useState<any | null>(null)
   const [editRoles, setEditRoles] = useState<string[]>([])
   const [editPerms, setEditPerms] = useState<string[]>([])
-  const [successMsg, setSuccessMsg] = useState('')
   const [showAdd, setShowAdd] = useState(false)
   const [newUsername, setNewUsername] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [newPhone, setNewPhone] = useState('')
   const [newRoles, setNewRoles] = useState<string[]>(['MEMBER'])
-  const [saving, setSaving] = useState(false)
 
-  useEffect(() => { loadUsers() }, [])
-
-  async function loadUsers() {
-    setLoading(true)
-    setError('')
-    const res = await authApi.listUsers()
-    if (res.error) setError(res.error)
-    else setUsers(res.data ?? [])
-    setLoading(false)
-  }
-
-  function openEditPermissions(u: ManagedUser) {
+  function openEditPermissions(u: any) {
     setEditingUser(u)
     setEditRoles([...u.roles])
     setEditPerms([...u.permissions])
-    setSuccessMsg('')
   }
 
   function toggleEditPerm(perm: string) {
@@ -244,41 +224,41 @@ function UsersPanel() {
 
   async function savePermissions() {
     if (!editingUser) return
-    setSaving(true)
-    for (const role of editRoles) {
-      const res = await authApi.assignRole(editingUser.id, role)
-      if (res.error) setError(res.error)
+    try {
+      for (const role of editRoles) {
+        await assignRoleMut.mutateAsync({ userId: editingUser.id, roleId: role })
+      }
+      toast.success(t('churchUsers.userUpdated'))
+      setEditingUser(null)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Update failed')
     }
-    setSuccessMsg(t('churchUsers.userUpdated'))
-    setEditingUser(null)
-    setSaving(false)
   }
 
   async function handleAddUser(e: FormEvent) {
     e.preventDefault()
     if (!newUsername.trim()) return
-    setSaving(true)
-    const res = await authApi.register({ username: newUsername.trim(), password: newPassword, phoneNumber: newPhone || undefined, churchId: churchId || undefined })
-    if (res.error) setError(res.error)
-    else {
+    try {
+      const result = await registerMut.mutateAsync({ username: newUsername.trim(), password: newPassword, phoneNumber: newPhone || undefined, churchId: churchId || undefined } as any)
       for (const role of newRoles) {
-        if (res.data) {
-          await authApi.assignRole('', role)
+        if (result) {
+          await assignRoleMut.mutateAsync({ userId: '', roleId: role })
         }
       }
-      await loadUsers()
+      toast.success('User created')
       setShowAdd(false)
       setNewUsername('')
       setNewPassword('')
       setNewPhone('')
       setNewRoles(['MEMBER'])
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Create failed')
     }
-    setSaving(false)
   }
 
-  const churchUsers = churchId ? users.filter((u) => u.churchId === churchId) : users
+  const churchUsers = churchId ? users.filter((u: any) => u.churchId === churchId) : users
 
-  if (loading) return <div className="table-loading">{t('common.loading')}</div>
+  if (isLoading) return <div className="table-loading">{t('common.loading')}</div>
 
   return (
     <div>
@@ -287,8 +267,7 @@ function UsersPanel() {
         <button className="btn btn-primary btn-sm" onClick={() => setShowAdd(true)}>{t('settings.addUser')}</button>
       </div>
 
-      {error && <div className="alert alert-error" style={{ marginBottom: '1rem' }}>{error}</div>}
-      {successMsg && <div className="alert alert-success" style={{ marginBottom: '1rem' }}>{successMsg}</div>}
+      {queryError && <div className="alert alert-error" style={{ marginBottom: '1rem' }}>{queryError instanceof Error ? queryError.message : 'Error loading users'}</div>}
 
       <table className="data-table">
         <thead>
@@ -303,10 +282,10 @@ function UsersPanel() {
           {churchUsers.length === 0 && (
             <tr><td colSpan={4} className="text-center">{t('churchUsers.noUsers')}</td></tr>
           )}
-          {churchUsers.map((u) => (
+          {churchUsers.map((u: any) => (
             <tr key={u.id}>
               <td>{u.username}</td>
-              <td>{u.roles.map((r) => roleLabels[r] || r).join(', ')}</td>
+              <td>{u.roles.map((r: string) => roleLabels[r] || r).join(', ')}</td>
               <td><span className={`badge ${u.status === 'active' ? 'badge-success' : 'badge-secondary'}`}>{t(`common.${u.status}`)}</span></td>
               <td className="table-actions">
                 <button className="btn btn-sm btn-outline" onClick={() => openEditPermissions(u)}>{t('churchUsers.editPermissions')}</button>
@@ -345,8 +324,8 @@ function UsersPanel() {
               </div>
               <div className="dialog-actions">
                 <button type="button" className="btn btn-outline" onClick={() => setEditingUser(null)}>{t('common.cancel')}</button>
-                <button type="button" className="btn btn-primary" onClick={savePermissions} disabled={saving}>
-                  {saving ? t('common.saving') : t('common.save')}
+                <button type="button" className="btn btn-primary" onClick={savePermissions} disabled={assignRoleMut.isPending}>
+                  {assignRoleMut.isPending ? t('common.saving') : t('common.save')}
                 </button>
               </div>
             </div>
@@ -379,8 +358,8 @@ function UsersPanel() {
               </div>
               <div className="dialog-actions">
                 <button type="button" className="btn btn-outline" onClick={() => setShowAdd(false)}>{t('common.cancel')}</button>
-                <button type="submit" className="btn btn-primary" disabled={saving}>
-                  {saving ? t('common.saving') : t('common.save')}
+                <button type="submit" className="btn btn-primary" disabled={registerMut.isPending}>
+                  {registerMut.isPending ? t('common.saving') : t('common.save')}
                 </button>
               </div>
             </form>
@@ -391,64 +370,49 @@ function UsersPanel() {
   )
 }
 
-// ─── Config Panel ───
-
 function ConfigPanel() {
   const { t } = useTranslation()
+  const { data: configData, isLoading } = useConfig()
+  const updateMut = useUpdateConfig()
   const [form, setForm] = useState<SystemConfig>({ churchName: '', churchAddress: '', defaultCurrency: 'NGN' })
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [dirty, setDirty] = useState(false)
+  const [loaded, setLoaded] = useState(false)
 
-  useEffect(() => {
-    configApi.get().then((res) => {
-      if (res.data) setForm(res.data)
-      setLoading(false)
-    })
-  }, [])
+  if (configData && !loaded) {
+    setForm(configData)
+    setLoaded(true)
+  }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    setSaving(true)
-    setMessage(null)
-    configApi.update(form).then((res) => {
-      setSaving(false)
-      if (res.error) setMessage({ type: 'error', text: res.error })
-      else {
-        setMessage({ type: 'success', text: t('common.success') })
-        setDirty(false)
-      }
+    updateMut.mutate(form, {
+      onSuccess: () => { toast.success(t('common.success')); setDirty(false) },
+      onError: (err) => toast.error(err instanceof Error ? err.message : 'Update failed'),
     })
   }
 
-  if (loading) return <div className="table-loading">{t('common.loading')}</div>
+  if (isLoading) return <div className="table-loading">{t('common.loading')}</div>
 
   return (
     <div>
-      {message && (
-        <div className={`alert alert-${message.type}`} style={{ marginBottom: '1rem', maxWidth: 480 }}>
-          {message.text}
-        </div>
-      )}
       <form onSubmit={handleSubmit} className="config-form">
         <div className="form-group">
           <label>{t('settings.churchName')}</label>
-          <input value={form.churchName} onChange={(e) => { setForm({ ...form, churchName: e.target.value }); setDirty(true); setMessage(null) }} />
+          <input value={form.churchName} onChange={(e) => { setForm({ ...form, churchName: e.target.value }); setDirty(true) }} />
         </div>
         <div className="form-group">
           <label>{t('settings.churchAddress')}</label>
-          <textarea value={form.churchAddress} onChange={(e) => { setForm({ ...form, churchAddress: e.target.value }); setDirty(true); setMessage(null) }} rows={3} />
+          <textarea value={form.churchAddress} onChange={(e) => { setForm({ ...form, churchAddress: e.target.value }); setDirty(true) }} rows={3} />
         </div>
         <div className="form-group">
           <label>{t('settings.defaultCurrency')}</label>
-          <select value={form.defaultCurrency} onChange={(e) => { setForm({ ...form, defaultCurrency: e.target.value }); setDirty(true); setMessage(null) }}>
+          <select value={form.defaultCurrency} onChange={(e) => { setForm({ ...form, defaultCurrency: e.target.value }); setDirty(true) }}>
             <option value="NGN">NGN</option>
             <option value="USD">USD</option>
           </select>
         </div>
-        <button type="submit" className="btn btn-primary" disabled={saving || !dirty}>
-          {saving ? t('common.saving') : t('settings.saveConfig')}
+        <button type="submit" className="btn btn-primary" disabled={updateMut.isPending || !dirty}>
+          {updateMut.isPending ? t('common.saving') : t('settings.saveConfig')}
         </button>
       </form>
     </div>

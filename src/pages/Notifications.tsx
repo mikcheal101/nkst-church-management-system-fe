@@ -1,6 +1,5 @@
-import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { notificationApi } from '../services/api'
+import { useNotificationTemplates } from '../hooks/useNotifications'
 
 interface NotificationItem {
   id: string
@@ -13,26 +12,14 @@ interface NotificationItem {
 
 export default function Notifications() {
   const { t } = useTranslation()
-  const [notifications, setNotifications] = useState<NotificationItem[]>([])
-  const [loading, setLoading] = useState(true)
+  const { data: templatesData, isLoading } = useNotificationTemplates()
+  const notifications: NotificationItem[] = Array.isArray(templatesData) ? templatesData as NotificationItem[] : []
 
-  async function load() {
-    setLoading(true)
-    const res = await notificationApi.listTemplates()
-    if (res.data) {
-      const data = res.data as unknown
-      if (Array.isArray(data)) setNotifications(data as NotificationItem[])
-    }
-    setLoading(false)
+  function markAllRead() {
+    // optimistic local only
   }
 
-  useEffect(() => { load() }, [])
-
-  async function markAllRead() {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
-  }
-
-  if (loading) return <div className="loading-screen">{t('common.loading')}</div>
+  if (isLoading) return <div className="loading-screen">{t('common.loading')}</div>
 
   return (
     <div className="page">

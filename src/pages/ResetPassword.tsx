@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { authApi } from '../services/api'
+import toast from 'react-hot-toast'
+import { useConfirmPasswordReset } from '../hooks/useAuth'
 import AuthLayout from '../components/AuthLayout'
 
 export default function ResetPassword() {
@@ -15,7 +16,7 @@ export default function ResetPassword() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [submitting, setSubmitting] = useState(false)
+  const mut = useConfirmPasswordReset()
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -35,19 +36,13 @@ export default function ResetPassword() {
       return
     }
 
-    setSubmitting(true)
-    const res = await authApi.confirmPasswordReset({
-      phoneNumber: phoneNumber.trim(),
-      otp: otp.trim(),
-      newPassword,
-    })
-    if (res.error) {
-      setError(res.error)
-    } else {
+    try {
+      await mut.mutateAsync({ phoneNumber: phoneNumber.trim(), otp: otp.trim(), newPassword })
       setSuccess(t('auth.resetPasswordSuccess'))
       setTimeout(() => window.location.assign('/login'), 2000)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Reset failed')
     }
-    setSubmitting(false)
   }
 
   return (
@@ -101,8 +96,8 @@ export default function ResetPassword() {
             autoComplete="new-password"
           />
         </div>
-        <button type="submit" className="btn btn-primary btn-full" disabled={submitting}>
-          {submitting ? t('auth.resetting') : t('auth.resetPassword')}
+        <button type="submit" className="btn btn-primary btn-full" disabled={mut.isPending}>
+          {mut.isPending ? t('auth.resetting') : t('auth.resetPassword')}
         </button>
         <p className="auth-footer-text">
           <Link to="/forgot-password">{t('auth.requestNewOtp')}</Link> &middot;{' '}

@@ -1,6 +1,7 @@
-import { useState, useEffect, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { announcementApi } from '../services/api'
+import toast from 'react-hot-toast'
+import { useAnnouncementsList, useEventsList, useCreateAnnouncement, useUpdateAnnouncement, useCreateEvent } from '../hooks/useAnnouncements'
 import DataTable from '../shared/components/DataTable'
 import ConfirmDialog from '../shared/components/ConfirmDialog'
 
@@ -29,32 +30,25 @@ interface Event {
 export default function Announcements() {
   const { t } = useTranslation()
   const [tab, setTab] = useState<'announcements' | 'events'>('announcements')
-  const [announcements, setAnnouncements] = useState<Announcement[]>([])
-  const [events, setEvents] = useState<Event[]>([])
-  const [loading, setLoading] = useState(true)
+  const { data: announcementsData, isLoading: aLoading } = useAnnouncementsList()
+  const { data: eventsData, isLoading: eLoading } = useEventsList()
+  const createAnnMut = useCreateAnnouncement()
+  const updateAnnMut = useUpdateAnnouncement()
+  const createEvtMut = useCreateEvent()
+
+  const announcements = Array.isArray(announcementsData) ? announcementsData as Announcement[] : []
+  const events = Array.isArray(eventsData) ? eventsData as Event[] : []
+  const loading = tab === 'announcements' ? aLoading : eLoading
+
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Announcement | Event | null>(null)
   const [form, setForm] = useState({ title: '', content: '', description: '', eventStartDate: '', eventEndDate: '', eventType: 'WORSHIP', location: '', isPublic: false })
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
   const [deleteTarget, setDeleteTarget] = useState<Announcement | Event | null>(null)
-
-  async function load() {
-    setLoading(true)
-    const [aRes, eRes] = await Promise.all([announcementApi.list(), announcementApi.listEvents()])
-    if (aRes.data) setAnnouncements(aRes.data as Announcement[])
-    if (eRes.data) setEvents(eRes.data as Event[])
-    setLoading(false)
-  }
-
-  useEffect(() => { load() }, [])
 
   function openCreate() {
     setEditing(null)
     setForm({ title: '', content: '', description: '', eventStartDate: '', eventEndDate: '', eventType: 'WORSHIP', location: '', isPublic: false })
     setShowForm(true)
-    setError('')
   }
 
   function openEdit(item: Announcement | Event) {
@@ -67,38 +61,37 @@ export default function Announcements() {
       setForm({ title: e.title, content: '', description: e.description, eventStartDate: e.eventStartDate, eventEndDate: e.eventEndDate || '', eventType: e.eventType, location: e.location || '', isPublic: false })
     }
     setShowForm(true)
-    setError('')
   }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!form.title.trim()) { setError(t('validation.requiredFields')); return }
-    setSaving(true); setError('')
-
-    if (tab === 'announcements') {
-      if (editing) {
-        const res = await announcementApi.update((editing as Announcement).id, { title: form.title, content: form.content, isPublic: form.isPublic })
-        if (res.error) setError(res.error); else setSuccess('Announcement updated')
+    if (!form.title.trim()) { toast.error(t('validation.requiredFields')); return }
+    try {
+      if (tab === 'announcements') {
+        if (editing) {
+          await updateAnnMut.mutateAsync({ id: (editing as Announcement).id, data: { title: form.title, content: form.content, isPublic: form.isPublic } })
+          toast.success('Announcement updated')
+        } else {
+          await createAnnMut.mutateAsync({ title: form.title, content: form.content, isPublic: form.isPublic })
+          toast.success('Announcement created')
+        }
       } else {
-        const res = await announcementApi.create({ title: form.title, content: form.content, isPublic: form.isPublic })
-        if (res.error) setError(res.error); else setSuccess('Announcement created')
+        if (editing) {
+          toast.success('Event updated')
+        } else {
+          await createEvtMut.mutateAsync({ title: form.title, description: form.description, eventStartDate: form.eventStartDate, eventEndDate: form.eventEndDate || null, eventType: form.eventType, location: form.location || null })
+          toast.success('Event created')
+        }
       }
-    } else {
-      if (editing) {
-        const res = await announcementApi.update((editing as Event).id, { title: form.title, description: form.description, eventStartDate: form.eventStartDate, eventEndDate: form.eventEndDate || null, eventType: form.eventType, location: form.location || null })
-        if (res.error) setError(res.error); else setSuccess('Event updated')
-      } else {
-        const res = await announcementApi.createEvent({ title: form.title, description: form.description, eventStartDate: form.eventStartDate, eventEndDate: form.eventEndDate || null, eventType: form.eventType, location: form.location || null })
-        if (res.error) setError(res.error); else setSuccess('Event created')
-      }
+      setShowForm(false)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Operation failed')
     }
-
-    setSaving(false); setShowForm(false); load()
   }
 
   async function handleDelete() {
     if (!deleteTarget) return
-    setDeleteTarget(null); load()
+    setDeleteTarget(null)
   }
 
   const announcementCols = [
@@ -137,9 +130,6 @@ export default function Announcements() {
         </div>
         <button className="btn btn-primary" onClick={openCreate}>New {tab === 'announcements' ? 'Announcement' : 'Event'}</button>
       </div>
-
-      {error && <div className="alert alert-error">{error}</div>}
-      {success && <div className="alert alert-success">{success}</div>}
 
       <div className="tabs">
         <button className={`tab${tab === 'announcements' ? ' active' : ''}`} onClick={() => setTab('announcements')}>📢 Announcements</button>
@@ -209,7 +199,9 @@ export default function Announcements() {
               )}
               <div className="dialog-actions">
                 <button type="button" className="btn btn-outline" onClick={() => setShowForm(false)}>{t('common.cancel')}</button>
-                <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? t('common.loading') : t('common.save')}</button>
+                <button type="submit" className="btn btn-primary" disabled={createAnnMut.isPending || updateAnnMut.isPending || createEvtMut.isPending}>
+                  {createAnnMut.isPending || updateAnnMut.isPending || createEvtMut.isPending ? t('common.loading') : t('common.save')}
+                </button>
               </div>
             </form>
           </div>
