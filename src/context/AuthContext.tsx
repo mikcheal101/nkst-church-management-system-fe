@@ -97,10 +97,3 @@ export function useAuth() {
 }
 
 const superAdminRoles = new Set(['CHURCH_SUPER_ADMIN', 'SYSTEM_ADMIN'])
-
-export function hasPermission(user: User | null, permission: string): boolean {
-  if (!user) return false
-  if (user.permissions?.includes(permission)) return true
-  if (user.roles?.some((r) => superAdminRoles.has(r))) return true
-  return false
-}

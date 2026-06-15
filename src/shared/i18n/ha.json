@@ -1,6 +1,6 @@
 {
   "app": { "title": "NKST CMS", "subtitle": "Tsarin Gudanar da Coci" },
-  "nav": { "dashboard": "Dashboard", "members": "Membobi", "people": "Mutane", "churches": "Coci-coci", "contributions": "Gudunmawa", "announcements": "Sanarwa", "media": "Kafofin Watsa Labarai", "messages": "Saƙonni", "payments": "Biya", "workflow": "Ayyuka", "notifications": "Sanarwa", "settings": "Saituna" },
+  "nav": { "dashboard": "Dashboard", "pastors": "Fastoci", "elders": "Dattawa", "deacons": "Dikonai", "members": "Membobi", "people": "Mutane", "churches": "Coci-coci", "announcements": "Sanarwa", "projects": "Ayyuka", "contributions": "Gudunmawa", "media": "Kafofin Watsa Labarai", "messages": "Saƙonni", "payments": "Biya", "workflow": "Ayyuka", "notifications": "Sanarwa", "settings": "Saituna" },
   "auth": {
     "login": "Shiga", "register": "Rajista", "logout": "Fita",
     "username": "Sunan Mai Amfani", "password": "Kalmar Sirri",

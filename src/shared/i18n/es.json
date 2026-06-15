@@ -1,6 +1,6 @@
 {
   "app": { "title": "NKST CMS", "subtitle": "Sistema de Gestión de Iglesias" },
-  "nav": { "dashboard": "Panel", "people": "Personas", "churches": "Iglesias", "contributions": "Contribuciones", "announcements": "Anuncios", "media": "Medios", "messages": "Mensajes", "payments": "Pagos", "workflow": "Flujo de trabajo", "settings": "Configuración" },
+  "nav": { "dashboard": "Panel", "pastors": "Pastores", "elders": "Ancianos", "deacons": "Diáconos", "people": "Personas", "churches": "Iglesias", "announcements": "Anuncios", "projects": "Proyectos", "contributions": "Contribuciones", "media": "Medios", "messages": "Mensajes", "payments": "Pagos", "workflow": "Flujo de trabajo", "settings": "Configuración" },
   "auth": {
     "login": "Iniciar sesión", "register": "Registrarse", "logout": "Cerrar sesión",
     "username": "Nombre de usuario", "password": "Contraseña",

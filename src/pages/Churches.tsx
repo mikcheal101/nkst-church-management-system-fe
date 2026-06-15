@@ -1,9 +1,23 @@
 import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
 import { useChurches, useCreateChurch, useUpdateChurch, useDeleteChurch, useAllChurches } from '../hooks/useChurches'
 import { SearchableSelect } from '../shared/components'
 import type { Church, ChurchRequest } from '../services/api'
+
+const IconPlus = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+)
+const IconEye = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+)
+const IconEdit = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+)
+const IconTrash = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+)
 
 interface FormData {
   name: string
@@ -15,6 +29,7 @@ const emptyForm: FormData = { name: '', address: '', parentChurchId: null }
 
 export default function Churches() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const [page, setPage] = useState(0)
   const pageSize = 10
   const { data, isLoading } = useChurches(page, pageSize)
@@ -27,7 +42,6 @@ export default function Churches() {
   const [editTarget, setEditTarget] = useState<Church | null>(null)
   const [form, setForm] = useState<FormData>(emptyForm)
   const [deleteTarget, setDeleteTarget] = useState<Church | null>(null)
-  const [viewTarget, setViewTarget] = useState<Church | null>(null)
 
   const churches = data?.content ?? []
   const totalElements = data?.totalElements ?? 0
@@ -103,7 +117,9 @@ export default function Churches() {
           <h2 className="page-title">{t('churches.title')}</h2>
           <p className="page-subtitle">{t('churches.description')}</p>
         </div>
-        <button className="btn btn-primary" onClick={openCreate}>{t('churches.createChurch')}</button>
+        <button className="btn btn-create" onClick={openCreate}>
+          <IconPlus /> {t('churches.createChurch')}
+        </button>
       </div>
 
       {!isLoading && (
@@ -130,14 +146,14 @@ export default function Churches() {
                   <td>{parentName(church)}</td>
                   <td>
                     <div className="table-actions">
-                      <button className="btn btn-sm btn-outline" onClick={() => setViewTarget(church)} title={t('common.view')}>
-                        👁️
+                      <button className="table-action-btn" onClick={() => navigate(`/churches/${church.id}`)} title={t('common.view')}>
+                        <IconEye />
                       </button>
-                      <button className="btn btn-sm btn-outline" onClick={() => openEdit(church)} title={t('common.edit')}>
-                        ✏️
+                      <button className="table-action-btn" onClick={() => openEdit(church)} title={t('common.edit')}>
+                        <IconEdit />
                       </button>
-                      <button className="btn btn-sm btn-outline" style={{ color: 'var(--color-error)' }} onClick={() => setDeleteTarget(church)} title={t('common.delete')}>
-                        🗑️
+                      <button className="table-action-btn" style={{ color: 'var(--color-error)' }} onClick={() => setDeleteTarget(church)} title={t('common.delete')}>
+                        <IconTrash />
                       </button>
                     </div>
                   </td>
@@ -190,18 +206,18 @@ export default function Churches() {
                 <SearchableSelect
                   options={allChurches.map((c) => ({ id: c.id, label: c.name }))}
                   value={form.parentChurchId}
-                  onChange={(id) => setForm({ ...form, parentChurchId: id })}
+                  onChange={(id) => setForm((prev) => ({ ...prev, parentChurchId: id }))}
                   placeholder="Search parent church..."
                   excludeIds={editTarget ? new Set([editTarget.id]) : undefined}
                 />
               </div>
               <div className="form-group">
                 <label>{t('churches.name')} <span className="required">*</span></label>
-                <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                <input value={form.name} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} />
               </div>
               <div className="form-group">
                 <label>{t('churches.address')} <span className="required">*</span></label>
-                <textarea value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} rows={2} />
+                <textarea value={form.address} onChange={(e) => setForm((prev) => ({ ...prev, address: e.target.value }))} rows={2} />
               </div>
               <div className="dialog-actions">
                 <button type="button" className="btn btn-outline" onClick={() => { setShowForm(false); setEditTarget(null) }}>{t('common.cancel')}</button>
@@ -227,70 +243,6 @@ export default function Churches() {
         </div>
       )}
 
-      {viewTarget && (
-        <div className="dialog-overlay" onClick={() => setViewTarget(null)}>
-          <div className="dialog dialog-lg church-detail-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="church-detail-header">
-              <span className="church-detail-badge">#{viewTarget.id}</span>
-              <h3>{viewTarget.name}</h3>
-              <button className="btn btn-sm btn-ghost close-btn" onClick={() => setViewTarget(null)}>✕</button>
-            </div>
-
-            <div className="church-detail-body">
-              <div className="detail-section">
-                <h4 className="detail-section-title">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                  Location
-                </h4>
-                <div className="detail-grid">
-                  <div className="detail-item">
-                    <span className="detail-label">{t('churches.address')}</span>
-                    <span className="detail-value">{viewTarget.address}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="detail-section">
-                <h4 className="detail-section-title">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-                  Parent Church
-                </h4>
-                {viewTarget.parentChurch ? (
-                  <div className="detail-card">
-                    <div className="detail-card-header">
-                      <span className="detail-card-icon">⛪</span>
-                      <div>
-                        <span className="detail-card-title">{viewTarget.parentChurch.name}</span>
-                        <span className="detail-card-subtitle">{viewTarget.parentChurch.address}</span>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <span className="detail-value muted">—</span>
-                )}
-              </div>
-
-              {viewTarget.pastors && viewTarget.pastors.length > 0 && (
-                <div className="detail-section">
-                  <h4 className="detail-section-title">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                    Pastors
-                  </h4>
-                  <div className="pastor-list">
-                    {viewTarget.pastors.map((p: any) => (
-                      <div key={p.id ?? p.name} className="pastor-chip">{p.name}</div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="church-detail-footer">
-              <button className="btn btn-outline" onClick={() => setViewTarget(null)}>{t('common.close')}</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

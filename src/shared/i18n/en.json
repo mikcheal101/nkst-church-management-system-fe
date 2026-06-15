@@ -1,6 +1,6 @@
 {
   "app": { "title": "NKST CMS", "subtitle": "Church Management System" },
-  "nav": { "dashboard": "Dashboard", "members": "Members", "announcements": "Announcements", "contributions": "Contributions", "projects": "Projects", "notifications": "Notifications", "settings": "Settings", "churches": "Churches" },
+  "nav": { "dashboard": "Dashboard", "pastors": "Pastors", "elders": "Elders", "deacons": "Deacons", "members": "Members", "announcements": "Announcements", "projects": "Projects", "contributions": "Contributions", "notifications": "Notifications", "settings": "Settings", "churches": "Churches" },
   "auth": {
     "login": "Login", "logout": "Logout",
     "username": "Username", "password": "Password",

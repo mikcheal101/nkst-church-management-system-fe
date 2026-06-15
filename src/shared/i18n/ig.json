@@ -1,6 +1,6 @@
 {
   "app": { "title": "NKST CMS", "subtitle": "Sistem Nlekọta Chọọchị" },
-  "nav": { "dashboard": "Dashboard", "people": "Ndị Mmadụ", "churches": "Chọọchị", "contributions": "Onyinye", "announcements": "Ọkwa", "media": "Mgbasa Ozi", "messages": "Ozi", "payments": "Ịkwụ Ụgwọ", "workflow": "Usoro Ọrụ", "settings": "Ntọala" },
+  "nav": { "dashboard": "Dashboard", "pastors": "Ndị Pastọ", "elders": "Ndị Okenye", "deacons": "Ndị Dikọn", "people": "Ndị Mmadụ", "churches": "Chọọchị", "announcements": "Ọkwa", "projects": "Ọrụ", "contributions": "Onyinye", "media": "Mgbasa Ozi", "messages": "Ozi", "payments": "Ịkwụ Ụgwọ", "workflow": "Usoro Ọrụ", "settings": "Ntọala" },
   "auth": {
     "login": "Banye", "register": "Deba aha", "logout": "Pụọ",
     "username": "Aha Ojiji", "password": "Okwuntughe",

@@ -17,6 +17,14 @@ export function useAllChurches(size = 200) {
   })
 }
 
+export function useChurch(id: number | null) {
+  return useQuery<Church>({
+    queryKey: ['church', id],
+    queryFn: () => unwrap(churchApi.get(id!)),
+    enabled: id !== null,
+  })
+}
+
 export function useCreateChurch() {
   const qc = useQueryClient()
   return useMutation({
@@ -29,7 +37,10 @@ export function useUpdateChurch() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: ChurchRequest }) => unwrap(churchApi.update(id, data)),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['churches'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['churches'] })
+      qc.invalidateQueries({ queryKey: ['church'] })
+    },
   })
 }
 

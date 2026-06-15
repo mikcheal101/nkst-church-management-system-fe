@@ -1,7 +1,7 @@
-import { useTranslation } from 'react-i18next'
-import { NavLink } from 'react-router-dom'
 import { useState, type ReactNode } from 'react'
-import { useAuth, hasPermission } from '../context/AuthContext'
+import { NavLink } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import { useAuth } from '../context/AuthContext'
 
 const languages = [
   { code: 'en', label: 'English' },
@@ -10,15 +10,18 @@ const languages = [
   { code: 'ha', label: 'Hausa' },
 ]
 
-const navItems: { to: string; icon: string; labelKey: string; permission?: string }[] = [
+const navItems: { to: string; icon: string; labelKey: string }[] = [
   { to: '/dashboard', icon: '▦', labelKey: 'nav.dashboard' },
-  { to: '/members', icon: '👥', labelKey: 'nav.members', permission: 'people:read' },
-  { to: '/announcements', icon: '📢', labelKey: 'nav.announcements', permission: 'announcement:read' },
-  { to: '/contributions', icon: '💰', labelKey: 'nav.contributions', permission: 'contribution:read' },
   { to: '/churches', icon: '⛪', labelKey: 'nav.churches' },
+  { to: '/pastors', icon: '✝️', labelKey: 'nav.pastors' },
+  { to: '/elders', icon: '👴', labelKey: 'nav.elders' },
+  { to: '/deacons', icon: '🤝', labelKey: 'nav.deacons' },
+  { to: '/members', icon: '👥', labelKey: 'nav.members' },
   { to: '/projects', icon: '📋', labelKey: 'nav.projects' },
+  { to: '/contributions', icon: '💰', labelKey: 'nav.contributions' },
+  { to: '/announcements', icon: '📢', labelKey: 'nav.announcements' },
   { to: '/notifications', icon: '🔔', labelKey: 'nav.notifications' },
-  { to: '/settings', icon: '⚙', labelKey: 'nav.settings', permission: 'settings:admin' },
+  { to: '/settings', icon: '⚙', labelKey: 'nav.settings' },
 ]
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -27,10 +30,6 @@ export default function Layout({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   function closeSidebar() { setSidebarOpen(false) }
-
-  const visibleItems = navItems.filter(
-    (item) => !item.permission || hasPermission(user, item.permission),
-  )
 
   return (
     <div className={`layout${sidebarOpen ? ' sidebar-open' : ''}`}>
@@ -50,7 +49,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
         <nav className="sidebar-nav">
           <div className="sidebar-section">{t('nav.dashboard')}</div>
-          {visibleItems.map((item) => (
+          {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

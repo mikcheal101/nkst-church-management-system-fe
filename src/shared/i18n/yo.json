@@ -1,6 +1,6 @@
 {
   "app": { "title": "NKST CMS", "subtitle": "Eto Isakoso Ile ijọsin" },
-  "nav": { "dashboard": "Dasibodu", "people": "Awọn eniyan", "churches": "Awọn ile ijọsin", "contributions": "Awọn ẹbun", "announcements": "Awọn ikede", "media": "Awọn media", "messages": "Awọn ifiranṣẹ", "payments": "Awọn isanwo", "workflow": "Awọn iṣẹ", "settings": "Awọn eto" },
+  "nav": { "dashboard": "Dasibodu", "pastors": "Awọn Pastor", "elders": "Awọn Alàgbà", "deacons": "Awọn Dikoni", "people": "Awọn eniyan", "churches": "Awọn ile ijọsin", "announcements": "Awọn ikede", "projects": "Awọn iṣẹ akanṣe", "contributions": "Awọn ẹbun", "media": "Awọn media", "messages": "Awọn ifiranṣẹ", "payments": "Awọn isanwo", "workflow": "Awọn iṣẹ", "settings": "Awọn eto" },
   "auth": {
     "login": "Wọlé", "register": "Forukọsilẹ", "logout": "Jade",
     "username": "Orukọ olumulo", "password": "Ọrọ aṣínà",
