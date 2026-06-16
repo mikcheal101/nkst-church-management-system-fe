@@ -8,6 +8,7 @@ import ResetPassword from './pages/ResetPassword'
 import Dashboard from './pages/Dashboard'
 import Members from './pages/Members'
 import Pastors from './pages/Pastors'
+import PastorDetail from './pages/PastorDetail'
 import Elders from './pages/Elders'
 import Deacons from './pages/Deacons'
 import PersonDetail from './pages/PersonDetail'
@@ -48,7 +49,7 @@ export default function App() {
         <Route path="/churches" element={<ProtectedRoute><Layout><Churches /></Layout></ProtectedRoute>} />
         <Route path="/churches/:id" element={<ProtectedRoute><Layout><ChurchDetail /></Layout></ProtectedRoute>} />
         <Route path="/pastors" element={<ProtectedRoute><Layout><Pastors /></Layout></ProtectedRoute>} />
-        <Route path="/pastors/:id" element={<ProtectedRoute><Layout><PersonDetail /></Layout></ProtectedRoute>} />
+        <Route path="/pastors/:id" element={<ProtectedRoute><Layout><PastorDetail /></Layout></ProtectedRoute>} />
         <Route path="/elders" element={<ProtectedRoute><Layout><Elders /></Layout></ProtectedRoute>} />
         <Route path="/elders/:id" element={<ProtectedRoute><Layout><PersonDetail /></Layout></ProtectedRoute>} />
         <Route path="/deacons" element={<ProtectedRoute><Layout><Deacons /></Layout></ProtectedRoute>} />

@@ -1,3 +1,9 @@
+// API layer — handles all HTTP calls to backend services.
+// Each service (auth, people, churches, etc.) has its own base URL
+// configured via environment variables (see .env).
+// The `request` helper adds auth headers, handles token refresh,
+// and returns { data, error } for every call.
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
 const AUTH_API_BASE = import.meta.env.VITE_AUTH_API_URL || API_BASE
 const CHURCH_API_BASE = import.meta.env.VITE_CHURCH_API_URL || API_BASE
@@ -395,7 +401,9 @@ export interface Person {
   phoneNumber?: string
   email?: string
   churchId: string
+  churchName?: string
   position?: string
+  pastorRoleId?: number
 }
 
 export const peopleApi = {
@@ -429,8 +437,10 @@ interface PastorResponse {
   middleName?: string
   lastName: string
   emailAddress?: string
-  pastorRole?: string
-  church?: { id: number; name: string }
+  tel?: string
+  gender?: string
+  pastorRole?: { id: number; name: string } | null
+  church?: { id: number; name: string } | null
 }
 
 interface ElderResponse {
@@ -439,8 +449,10 @@ interface ElderResponse {
   middleName?: string
   lastName: string
   emailAddress?: string
-  pastorRole?: string
-  church?: { id: number; name: string }
+  tel?: string
+  gender?: string
+  pastorRole?: { id: number; name: string } | null
+  church?: { id: number; name: string } | null
 }
 
 interface DeaconResponse {
@@ -449,8 +461,10 @@ interface DeaconResponse {
   middleName?: string
   lastName: string
   emailAddress?: string
-  pastorRole?: string
-  church?: { id: number; name: string }
+  tel?: string
+  gender?: string
+  pastorRole?: { id: number; name: string } | null
+  church?: { id: number; name: string } | null
 }
 
 interface SpringPage<T> {
@@ -462,28 +476,65 @@ interface SpringPage<T> {
 }
 
 function mapPastorToPerson(p: PastorResponse): Person {
-  return { id: String(p.id), userId: '', firstName: p.firstName, middleName: p.middleName, lastName: p.lastName, dateOfBirth: '', address: '', isBaptized: false, isCommunicant: false, gender: '', phoneNumber: '', email: p.emailAddress, churchId: p.church ? String(p.church.id) : '', position: p.pastorRole || 'pastor' }
+  return {
+    id: String(p.id), userId: '',
+    firstName: p.firstName, middleName: p.middleName, lastName: p.lastName,
+    dateOfBirth: '', address: '', isBaptized: false, isCommunicant: false,
+    gender: p.gender === 'M' ? 'Male' : p.gender === 'F' ? 'Female' : (p.gender || ''),
+    phoneNumber: p.tel || '', email: p.emailAddress,
+    churchId: p.church ? String(p.church.id) : '',
+    churchName: p.church?.name || '',
+    position: p.pastorRole?.name || '',
+    pastorRoleId: p.pastorRole?.id,
+  }
 }
 
 function mapElderToPerson(p: ElderResponse): Person {
-  return { id: String(p.id), userId: '', firstName: p.firstName, middleName: p.middleName, lastName: p.lastName, dateOfBirth: '', address: '', isBaptized: false, isCommunicant: false, gender: '', phoneNumber: '', email: p.emailAddress, churchId: p.church ? String(p.church.id) : '', position: p.pastorRole || 'elder' }
+  return {
+    id: String(p.id), userId: '',
+    firstName: p.firstName, middleName: p.middleName, lastName: p.lastName,
+    dateOfBirth: '', address: '', isBaptized: false, isCommunicant: false,
+    gender: p.gender === 'M' ? 'Male' : p.gender === 'F' ? 'Female' : (p.gender || ''),
+    phoneNumber: p.tel || '', email: p.emailAddress,
+    churchId: p.church ? String(p.church.id) : '',
+    churchName: p.church?.name || '',
+    position: p.pastorRole?.name || '',
+    pastorRoleId: p.pastorRole?.id,
+  }
 }
 
 function mapDeaconToPerson(p: DeaconResponse): Person {
-  return { id: String(p.id), userId: '', firstName: p.firstName, middleName: p.middleName, lastName: p.lastName, dateOfBirth: '', address: '', isBaptized: false, isCommunicant: false, gender: '', phoneNumber: '', email: p.emailAddress, churchId: p.church ? String(p.church.id) : '', position: p.pastorRole || 'deacon' }
+  return {
+    id: String(p.id), userId: '',
+    firstName: p.firstName, middleName: p.middleName, lastName: p.lastName,
+    dateOfBirth: '', address: '', isBaptized: false, isCommunicant: false,
+    gender: p.gender === 'M' ? 'Male' : p.gender === 'F' ? 'Female' : (p.gender || ''),
+    phoneNumber: p.tel || '', email: p.emailAddress,
+    churchId: p.church ? String(p.church.id) : '',
+    churchName: p.church?.name || '',
+    position: p.pastorRole?.name || '',
+    pastorRoleId: p.pastorRole?.id,
+  }
 }
 
-function toPersonRequest(data: Partial<Person>): Record<string, unknown> {
-  return { firstName: data.firstName, lastName: data.lastName, middleName: data.middleName, emailAddress: data.email, pastorRole: data.position, tel: data.phoneNumber, churchId: data.churchId ? Number(data.churchId) : null }
+function toPersonRequest(data: Partial<Person> & { pastorRoleId?: number }): Record<string, unknown> {
+  return {
+    firstName: data.firstName, lastName: data.lastName, middleName: data.middleName,
+    emailAddress: data.email,
+    pastorRoleId: data.pastorRoleId ?? undefined,
+    tel: data.phoneNumber,
+    churchId: data.churchId ? Number(data.churchId) : null,
+    gender: data.gender === 'Male' ? 'M' : data.gender === 'Female' ? 'F' : data.gender || undefined,
+  }
 }
 
 // ─── Pastors ───
 
 export const pastorsApi = {
-  async list() { const res = await request<SpringPage<PastorResponse>>('/api/v1/pastors', {}, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: (res.data?.content || []).map(mapPastorToPerson) } },
+  async list(page = 0, size = 100) { const res = await request<SpringPage<PastorResponse>>(`/api/v1/pastors?page=${page}&size=${size}`, {}, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: (res.data?.content || []).map(mapPastorToPerson) } },
   async get(id: string) { const res = await request<PastorResponse>(`/api/v1/pastors/${id}`, {}, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: res.data ? mapPastorToPerson(res.data) : undefined } },
-  async create(data: Partial<Person>) { const body = JSON.stringify(toPersonRequest(data)); const res = await request<PastorResponse>('/api/v1/pastors', { method: 'POST', body }, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: res.data ? mapPastorToPerson(res.data) : undefined } },
-  async update(id: string, data: Partial<Person>) { const body = JSON.stringify(toPersonRequest(data)); const res = await request<PastorResponse>(`/api/v1/pastors/${id}`, { method: 'PUT', body }, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: res.data ? mapPastorToPerson(res.data) : undefined } },
+  async create(data: Partial<Person> & { pastorRoleId?: number }) { const body = JSON.stringify(toPersonRequest(data)); const res = await request<PastorResponse>('/api/v1/pastors', { method: 'POST', body }, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: res.data ? mapPastorToPerson(res.data) : undefined } },
+  async update(id: string, data: Partial<Person> & { pastorRoleId?: number }) { const body = JSON.stringify(toPersonRequest(data)); const res = await request<PastorResponse>(`/api/v1/pastors/${id}`, { method: 'PUT', body }, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: res.data ? mapPastorToPerson(res.data) : undefined } },
   async delete(id: string) { return request(`/api/v1/pastors/${id}`, { method: 'DELETE' }, CHURCH_API_BASE) },
 }
 
@@ -505,6 +556,18 @@ export const deaconsApi = {
   async create(data: Partial<Person>) { const body = JSON.stringify(toPersonRequest(data)); const res = await request<DeaconResponse>('/api/v1/deacons', { method: 'POST', body }, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: res.data ? mapDeaconToPerson(res.data) : undefined } },
   async update(id: string, data: Partial<Person>) { const body = JSON.stringify(toPersonRequest(data)); const res = await request<DeaconResponse>(`/api/v1/deacons/${id}`, { method: 'PUT', body }, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: res.data ? mapDeaconToPerson(res.data) : undefined } },
   async delete(id: string) { return request(`/api/v1/deacons/${id}`, { method: 'DELETE' }, CHURCH_API_BASE) },
+}
+
+// ─── Pastor Roles ───
+
+interface PastorRole {
+  id: number
+  name: string
+}
+
+export const pastorRolesApi = {
+  async list() { const res = await request<SpringPage<PastorRole>>('/api/v1/pastor-roles', {}, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: res.data?.content || [] } },
+  get(id: number) { return request<PastorRole>(`/api/v1/pastor-roles/${id}`, {}, CHURCH_API_BASE) },
 }
 
 // ─── Contributions (contribution-service) ───

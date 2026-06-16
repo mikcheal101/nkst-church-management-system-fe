@@ -1,3 +1,5 @@
+// Deacons list page. Fetches deacons from `/api/v1/deacons`, maps to Person type, supports search and CRUD.
+
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -135,20 +137,20 @@ export default function Deacons() {
         </table>
       </div>
 
-      <div className="crud-pagination">
-        <span className="crud-count">{filtered.length} total</span>
-        <div className="st-pagination">
-          <button className="st-page-btn" disabled={totalPages <= 1 || safePage === 0} onClick={() => setPage(safePage - 1)}>‹</button>
-          {Array.from({ length: totalPages }, (_, i) => i)
-            .filter((i) => totalPages <= 1 || i === 0 || i === totalPages - 1 || Math.abs(i - safePage) <= 1)
-            .map((i, idx, arr) => (
-              <span key={i} style={{ display: 'contents' }}>
-                {totalPages > 1 && idx > 0 && arr[idx - 1] !== i - 1 && <span className="st-page-ellipsis">…</span>}
-                <button className={`st-page-btn${i === safePage ? ' st-page-btn--active' : ''}`} disabled={totalPages <= 1} onClick={() => setPage(i)}>{i + 1}</button>
-              </span>
-            ))}
-          <button className="st-page-btn" disabled={totalPages <= 1 || safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>›</button>
-        </div>
+      <div className="pagination pagination-right">
+        <button className="btn btn-sm btn-outline" disabled={totalPages <= 1 || safePage === 0} onClick={() => setPage(0)}>«</button>
+        <button className="btn btn-sm btn-outline" disabled={totalPages <= 1 || safePage === 0} onClick={() => setPage(safePage - 1)}>‹</button>
+        {Array.from({ length: totalPages }, (_, i) => i)
+          .filter((i) => totalPages <= 1 || i === 0 || i === totalPages - 1 || Math.abs(i - safePage) <= 1)
+          .map((i, idx, arr) => (
+            <span key={i} style={{ display: 'contents' }}>
+              {totalPages > 1 && idx > 0 && arr[idx - 1] !== i - 1 && <span className="pagination-ellipsis">…</span>}
+              <button className={`btn btn-sm ${i === safePage ? 'btn-primary' : 'btn-outline'}`} disabled={totalPages <= 1} onClick={() => setPage(i)}>{i + 1}</button>
+            </span>
+          ))}
+        <button className="btn btn-sm btn-outline" disabled={totalPages <= 1 || safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>›</button>
+        <button className="btn btn-sm btn-outline" disabled={totalPages <= 1 || safePage >= totalPages - 1} onClick={() => setPage(totalPages - 1)}>»</button>
+        <span className="pagination-info">{filtered.length} record{filtered.length !== 1 ? 's' : ''}</span>
       </div>
 
       {showForm && (

@@ -1,6 +1,22 @@
+// React Query hooks for People, Pastors, Elders, and Deacons.
+// Each resource has list, get, create, update, and delete hooks.
+// Pastors/Elders/Deacons have their own API endpoints (pastor-service).
+// Members use the people-service endpoint.
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { peopleApi, pastorsApi, eldersApi, deaconsApi, type Person } from '../services/api'
+import { peopleApi, pastorsApi, eldersApi, deaconsApi, pastorRolesApi, type Person } from '../services/api'
 import { unwrap } from './useApi'
+
+export function usePastorRoles() {
+  return useQuery<{ id: number; name: string }[]>({
+    queryKey: ['pastor-roles'],
+    queryFn: async () => {
+      const res = await pastorRolesApi.list()
+      if (res.error) throw new Error(res.error)
+      return res.data || []
+    },
+  })
+}
 
 export function usePeopleList(params?: { churchId?: string; search?: string; position?: string }) {
   return useQuery<Person[]>({
@@ -53,7 +69,7 @@ export function usePastor(id: string | undefined) {
 export function useCreatePastor() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: Partial<Person>) => unwrap(pastorsApi.create(data)),
+    mutationFn: (data: Partial<Person> & { pastorRoleId?: number }) => unwrap(pastorsApi.create(data)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['pastors'] }),
   })
 }
@@ -61,7 +77,7 @@ export function useCreatePastor() {
 export function useUpdatePastor() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<Person> }) => unwrap(pastorsApi.update(id, data)),
+    mutationFn: ({ id, data }: { id: string; data: Partial<Person> & { pastorRoleId?: number } }) => unwrap(pastorsApi.update(id, data)),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['pastors'] }); qc.invalidateQueries({ queryKey: ['pastor'] }) },
   })
 }
