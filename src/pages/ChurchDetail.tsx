@@ -2,11 +2,9 @@ import { useState, useMemo, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
-import { useChurch, useUpdateChurch } from '../hooks/useChurches'
-import { usePeopleList } from '../hooks/usePeople'
-import { peopleApi } from '../services/api'
+import { useChurch, useUpdateChurch, useSubChurches } from '../hooks/useChurches'
 import { unwrap } from '../hooks/useApi'
-import type { Person, PositionHolder } from '../services/api'
+import { type PositionHolder, type Church, type Person, peopleApi, ChurchRequest } from '../services/api'
 
 // ─── Inline SVG icons ───
 
@@ -36,6 +34,9 @@ const IconUserPlus = () => (
 )
 const IconArrowLeft = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+)
+const IconEye = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
 )
 
 // ─── Collapsible card ───
@@ -93,18 +94,19 @@ function SearchableTable<T extends Record<string, any>>({
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
 
+  const safeData = Array.isArray(data) ? data : [];
   const filtered = useMemo(() => {
     if (query.trim()) {
       const q = query.toLowerCase()
-      return data.filter((item) =>
+      return safeData.filter((item) =>
         searchKeys.some((key) => {
           const val = item[key]
           return val != null && String(val).toLowerCase().includes(q)
         }),
       )
     }
-    return data
-  }, [data, query, searchKeys])
+    return safeData
+  }, [safeData, query, searchKeys])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize))
   const safePage = Math.min(page, totalPages - 1)
@@ -385,23 +387,12 @@ export default function ChurchDetail() {
   const churchId = id ? Number(id) : null
 
   const { data: church, isLoading: churchLoading } = useChurch(churchId)
-  const { data: churchPeople = [] } = usePeopleList(
-    churchId ? { churchId: String(churchId) } : undefined,
-  )
+  const { data: subChurches = [] } = useSubChurches(churchId)
+  console.log('subChurches in ChurchDetail:', subChurches); // debug log
   const updateMut = useUpdateChurch()
 
   const [assignTarget, setAssignTarget] = useState<PositionKey | null>(null)
   const [editHolder, setEditHolder] = useState<{ holder: PositionHolder; key: PositionKey } | null>(null)
-
-  const memberPeople = useMemo(() => {
-    if (!church) return []
-    const positionIds = new Set([
-      ...(church.pastors ?? []).map((p) => p.id),
-      ...(church.elders ?? []).map((e) => e.id),
-      ...(church.deacons ?? []).map((d) => d.id),
-    ].filter(Boolean))
-    return churchPeople.filter((p) => !positionIds.has(Number(p.userId)))
-  }, [church, churchPeople])
 
   const buildUpdate = useCallback(
     (overrides: Partial<ChurchRequest>) => {
@@ -504,11 +495,18 @@ export default function ChurchDetail() {
   const phoneCol: Column<PositionHolder> = { key: 'phoneNumber', header: 'Phone' }
   const emailCol: Column<PositionHolder> = { key: 'email', header: 'Email' }
 
-  const memberCols: Column<Person>[] = [
-    { key: 'fullName', header: 'Name', render: (m) => `${m.firstName} ${m.lastName}` },
-    { key: 'email', header: 'Email' },
-    { key: 'phoneNumber', header: 'Phone' },
-    { key: 'gender', header: 'Gender' },
+  const childChurchCols: Column<Church>[] = [
+    { key: 'id', header: '#' },
+    { key: 'name', header: 'Name' },
+    { key: 'address', header: 'Address' },
+  ]
+
+  const childChurchActions: Action<Church>[] = [
+    {
+      label: 'View',
+      icon: <IconEye />,
+      onClick: (church) => navigate(`/churches/${church.id}`),
+    },
   ]
 
   return (
@@ -549,13 +547,14 @@ export default function ChurchDetail() {
           </CollapsibleCard>
         ))}
 
-        <CollapsibleCard title="Members" count={memberPeople.length}>
+        <CollapsibleCard title="Sub Churches" count={subChurches.length}>
           <SearchableTable
-            data={memberPeople}
-            columns={memberCols}
-            searchKeys={['firstName', 'lastName', 'email', 'phoneNumber', 'gender']}
-            searchPlaceholder="Search members…"
-            emptyMessage="No members in this church"
+            data={subChurches}
+            columns={childChurchCols}
+            searchKeys={['name', 'address']}
+            searchPlaceholder="Search sub churches…"
+            emptyMessage="No sub churches"
+            actions={childChurchActions}
           />
         </CollapsibleCard>
       </div>

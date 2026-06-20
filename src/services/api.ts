@@ -373,6 +373,9 @@ export const churchApi = {
   get(id: number) {
     return request<Church>(`/api/v1/churches/${id}`, {}, CHURCH_API_BASE)
   },
+  getSubChurches(id: number) {
+    return request<Church[]>(`/api/v1/churches/sub-churches/${id}`, {}, CHURCH_API_BASE)
+  },
   create(data: ChurchRequest) {
     return request<Church>('/api/v1/churches', { method: 'POST', body: JSON.stringify(data) }, CHURCH_API_BASE)
   },

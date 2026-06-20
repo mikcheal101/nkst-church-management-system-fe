@@ -51,3 +51,32 @@ export function useDeleteChurch() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['churches'] }),
   })
 }
+
+export function useSubChurches(id: number | null) {
+  return useQuery<Church[]>({
+    queryKey: ['sub-churches', id],
+    queryFn: async () => {
+      const rawResult = await churchApi.getSubChurches(id!);
+      console.log('rawResult from churchApi.getSubChurches:', rawResult);
+      const result = await unwrap(churchApi.getSubChurches(id!));
+      console.log('result after unwrap:', result);
+      if (Array.isArray(result)) {
+        return result;
+      }
+      if (result && (result as any).content) {
+        return (result as any).content;
+      }
+      if (result && (result as any).data) {
+        const inner = (result as any).data;
+        if (Array.isArray(inner)) {
+          return inner;
+        }
+        if (inner && (inner as any).content) {
+          return (inner as any).content;
+        }
+      }
+      return [];
+    },
+    enabled: id !== null,
+  })
+}
