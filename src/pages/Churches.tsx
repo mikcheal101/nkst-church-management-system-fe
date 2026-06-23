@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import toast from 'react-hot-toast'
 import { useChurches, useCreateChurch, useUpdateChurch, useDeleteChurch, useAllChurches } from '../hooks/useChurches'
+import { showSuccessToast, showErrorToast } from '../shared/utils/swal'
 import { SearchableSelect } from '../shared/components'
 import type { Church, ChurchRequest } from '../services/api'
 
@@ -67,7 +67,7 @@ export default function Churches() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!form.name.trim() || !form.address.trim()) {
-      toast.error(t('validation.requiredFields'))
+      showErrorToast(t('validation.requiredFields'))
       return
     }
     const payload: ChurchRequest = {
@@ -78,14 +78,14 @@ export default function Churches() {
     try {
       if (editTarget) {
         await updateMut.mutateAsync({ id: editTarget.id, data: payload })
-        toast.success(t('common.success'))
+        showSuccessToast(t('common.success'))
       } else {
         await createMut.mutateAsync(payload)
-        toast.success(t('churches.createSuccess'))
+        showSuccessToast(t('churches.createSuccess'))
       }
       setShowForm(false)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Operation failed')
+      showErrorToast(err instanceof Error ? err.message : 'Operation failed')
     }
   }
 
@@ -93,10 +93,10 @@ export default function Churches() {
     if (!deleteTarget) return
     try {
       await deleteMut.mutateAsync(deleteTarget.id)
-      toast.success(t('common.success'))
+      showSuccessToast(t('common.success'))
       setDeleteTarget(null)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Delete failed')
+      showErrorToast(err instanceof Error ? err.message : 'Delete failed')
     }
   }
 

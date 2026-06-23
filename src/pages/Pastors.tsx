@@ -3,10 +3,9 @@
 
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import toast from 'react-hot-toast'
+import { showSuccessToast, showErrorToast, showConfirm } from '../shared/utils/swal'
 import { usePastorsList, useCreatePastor, useUpdatePastor, useDeletePastor, usePastorRoles } from '../hooks/usePeople'
 import { useAllChurches } from '../hooks/useChurches'
-import ConfirmDialog from '../shared/components/ConfirmDialog'
 import type { Person } from '../services/api'
 
 const IconPlus = () => (
@@ -47,7 +46,6 @@ export default function Pastors() {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Person | null>(null)
   const [form, setForm] = useState<FormData>(emptyForm)
-  const [deleteTarget, setDeleteTarget] = useState<Person | null>(null)
 
   const filtered = query.trim()
     ? pastors.filter((p) =>
@@ -67,14 +65,14 @@ export default function Pastors() {
       email: p.email || '', phoneNumber: p.phoneNumber || '',
       gender: p.gender || 'Male',
       pastorRoleId: p.pastorRoleId ?? '',
-      churchId: p.churchId ? Number(p.churchId) : '',
+      churchId: p.church ? p.church.id : p.churchId ? Number(p.churchId) : '',
     })
     setShowForm(true)
   }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!form.firstName.trim() || !form.lastName.trim()) { toast.error('Name is required'); return }
+    if (!form.firstName.trim() || !form.lastName.trim()) { showErrorToast('Name is required'); return }
     try {
       const payload = {
         ...form,
@@ -83,19 +81,20 @@ export default function Pastors() {
       }
       if (editing) {
         await updateMut.mutateAsync({ id: editing.id, data: payload })
-        toast.success('Pastor updated')
+        showSuccessToast('Pastor updated')
       } else {
         await createMut.mutateAsync(payload)
-        toast.success('Pastor created')
+        showSuccessToast('Pastor created')
       }
       setShowForm(false)
-    } catch (err) { toast.error(err instanceof Error ? err.message : 'Operation failed') }
+    } catch (err) { showErrorToast(err instanceof Error ? err.message : 'Operation failed') }
   }
 
-  async function handleDelete() {
-    if (!deleteTarget) return
-    try { await deleteMut.mutateAsync(deleteTarget.id); toast.success('Pastor deleted'); setDeleteTarget(null) }
-    catch (err) { toast.error(err instanceof Error ? err.message : 'Delete failed') }
+  async function handleDelete(id: string) {
+    const confirmed = await showConfirm({ title: 'Delete pastor?', text: 'This action cannot be undone.', danger: true })
+    if (!confirmed) return
+    try { await deleteMut.mutateAsync(id); showSuccessToast('Pastor deleted') }
+    catch (err) { showErrorToast(err instanceof Error ? err.message : 'Delete failed') }
   }
 
   function genderIcon(g: string) {
@@ -154,7 +153,7 @@ export default function Pastors() {
                   <div className="table-actions">
                     <button className="table-action-btn" onClick={() => navigate(`/pastors/${p.id}`)} title="View"><IconEye /></button>
                     <button className="table-action-btn" onClick={() => openEdit(p)} title="Edit"><IconEdit /></button>
-                    <button className="table-action-btn" style={{ color: 'var(--color-error)' }} onClick={() => setDeleteTarget(p)} title="Delete"><IconTrash /></button>
+                    <button className="table-action-btn" style={{ color: 'var(--color-error)' }} onClick={() => handleDelete(p.id)} title="Delete"><IconTrash /></button>
                   </div>
                 </td>
               </tr>
@@ -209,7 +208,6 @@ export default function Pastors() {
         </div>
       )}
 
-      <ConfirmDialog open={!!deleteTarget} title="Delete pastor?" message="This action cannot be undone." onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} danger />
     </div>
   )
 }

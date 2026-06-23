@@ -1,7 +1,7 @@
 import { useState, useEffect, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import toast from 'react-hot-toast'
+import { showSuccessToast, showErrorToast } from '../shared/utils/swal'
 import { useAuth } from '../context/AuthContext'
 import AuthLayout from '../components/AuthLayout'
 
@@ -20,14 +20,14 @@ export default function Login() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!username.trim() || !password.trim()) {
-      toast(t('validation.requiredFields'), { icon: '⚠️' })
+      showErrorToast(t('validation.requiredFields'))
       return
     }
     setSubmitting(true)
     const err = await login(username.trim(), password)
-    if (err) toast.error(err)
+    if (err) showErrorToast(err)
     else {
-      toast.success(t('auth.signInSuccess'))
+      showSuccessToast(t('auth.signInSuccess'))
       navigate('/dashboard', { replace: true })
     }
     setSubmitting(false)

@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import toast from 'react-hot-toast'
+import { showSuccessToast, showErrorToast, showConfirm } from '../shared/utils/swal'
 import { useAnnouncementsList, useEventsList, useCreateAnnouncement, useUpdateAnnouncement, useCreateEvent } from '../hooks/useAnnouncements'
 import DataTable from '../shared/components/DataTable'
-import ConfirmDialog from '../shared/components/ConfirmDialog'
+
 
 interface Announcement {
   id: string
@@ -43,7 +43,6 @@ export default function Announcements() {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Announcement | Event | null>(null)
   const [form, setForm] = useState({ title: '', content: '', description: '', eventStartDate: '', eventEndDate: '', eventType: 'WORSHIP', location: '', isPublic: false })
-  const [deleteTarget, setDeleteTarget] = useState<Announcement | Event | null>(null)
 
   function openCreate() {
     setEditing(null)
@@ -65,33 +64,28 @@ export default function Announcements() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!form.title.trim()) { toast.error(t('validation.requiredFields')); return }
+    if (!form.title.trim()) { showErrorToast(t('validation.requiredFields')); return }
     try {
       if (tab === 'announcements') {
         if (editing) {
           await updateAnnMut.mutateAsync({ id: (editing as Announcement).id, data: { title: form.title, content: form.content, isPublic: form.isPublic } })
-          toast.success('Announcement updated')
+          showSuccessToast('Announcement updated')
         } else {
           await createAnnMut.mutateAsync({ title: form.title, content: form.content, isPublic: form.isPublic })
-          toast.success('Announcement created')
+          showSuccessToast('Announcement created')
         }
       } else {
         if (editing) {
-          toast.success('Event updated')
+          showSuccessToast('Event updated')
         } else {
           await createEvtMut.mutateAsync({ title: form.title, description: form.description, eventStartDate: form.eventStartDate, eventEndDate: form.eventEndDate || null, eventType: form.eventType, location: form.location || null })
-          toast.success('Event created')
+          showSuccessToast('Event created')
         }
       }
       setShowForm(false)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Operation failed')
+      showErrorToast(err instanceof Error ? err.message : 'Operation failed')
     }
-  }
-
-  async function handleDelete() {
-    if (!deleteTarget) return
-    setDeleteTarget(null)
   }
 
   const announcementCols = [
@@ -102,7 +96,7 @@ export default function Announcements() {
     { key: 'actions', header: t('common.actions'), render: (a: Announcement) => (
       <div className="table-actions">
         <button className="btn btn-sm btn-outline" onClick={() => openEdit(a)}>{t('common.edit')}</button>
-        <button className="btn btn-sm btn-outline" style={{ color: 'var(--color-error)' }} onClick={() => setDeleteTarget(a)}>{t('common.delete')}</button>
+        <button className="btn btn-sm btn-outline" style={{ color: 'var(--color-error)' }} onClick={async () => { const ok = await showConfirm({ title: 'Delete?', text: 'This cannot be undone.', danger: true }); if (ok) { /* delete */ } }}>{t('common.delete')}</button>
       </div>
     )},
   ]
@@ -116,7 +110,7 @@ export default function Announcements() {
     { key: 'actions', header: t('common.actions'), render: (e: Event) => (
       <div className="table-actions">
         <button className="btn btn-sm btn-outline" onClick={() => openEdit(e)}>{t('common.edit')}</button>
-        <button className="btn btn-sm btn-outline" style={{ color: 'var(--color-error)' }} onClick={() => setDeleteTarget(e)}>{t('common.delete')}</button>
+        <button className="btn btn-sm btn-outline" style={{ color: 'var(--color-error)' }} onClick={async () => { const ok = await showConfirm({ title: 'Delete?', text: 'This cannot be undone.', danger: true }); if (ok) { /* delete */ } }}>{t('common.delete')}</button>
       </div>
     )},
   ]
@@ -207,15 +201,6 @@ export default function Announcements() {
           </div>
         </div>
       )}
-
-      <ConfirmDialog
-        open={!!deleteTarget}
-        title="Delete?"
-        message="This cannot be undone."
-        onConfirm={handleDelete}
-        onCancel={() => setDeleteTarget(null)}
-        danger
-      />
     </div>
   )
 }

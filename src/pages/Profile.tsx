@@ -1,6 +1,6 @@
 import { useState, useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import toast from 'react-hot-toast'
+import { showSuccessToast, showErrorToast } from '../shared/utils/swal'
 import { useAuth } from '../context/AuthContext'
 import { useUpdateProfile, useChangePassword } from '../hooks/useAuth'
 import type { ProfileUpdateRequest } from '../services/api'
@@ -64,10 +64,10 @@ export default function Profile() {
     e.preventDefault()
     try {
       await updateProfileMut.mutateAsync(form)
-      toast.success(t('profile.updateSuccess'))
+      showSuccessToast(t('profile.updateSuccess'))
       setDirty(false)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Update failed')
+      showErrorToast(err instanceof Error ? err.message : 'Update failed')
     }
   }
 
@@ -75,19 +75,19 @@ export default function Profile() {
     e.preventDefault()
     const { currentPassword, newPassword, confirmPassword } = pwForm
     if (newPassword !== confirmPassword) {
-      toast.error(t('validation.passwordMismatch'))
+      showErrorToast(t('validation.passwordMismatch'))
       return
     }
     if (newPassword.length < 8) {
-      toast.error(t('validation.passwordMinLength'))
+      showErrorToast(t('validation.passwordMinLength'))
       return
     }
     try {
       await changePwMut.mutateAsync({ currentPassword, newPassword })
-      toast.success(t('profile.passwordChanged'))
+      showSuccessToast(t('profile.passwordChanged'))
       setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' })
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Password change failed')
+      showErrorToast(err instanceof Error ? err.message : 'Password change failed')
     }
   }
 

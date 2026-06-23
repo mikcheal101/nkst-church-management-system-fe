@@ -2,9 +2,8 @@
 
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import toast from 'react-hot-toast'
 import { useEldersList, useCreateElder, useUpdateElder, useDeleteElder } from '../hooks/usePeople'
-import ConfirmDialog from '../shared/components/ConfirmDialog'
+import { showSuccessToast, showErrorToast, showConfirm } from '../shared/utils/swal'
 import type { Person } from '../services/api'
 
 const IconPlus = () => (
@@ -42,7 +41,6 @@ export default function Elders() {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Person | null>(null)
   const [form, setForm] = useState<FormData>(emptyForm)
-  const [deleteTarget, setDeleteTarget] = useState<Person | null>(null)
 
   const filtered = query.trim()
     ? elders.filter((p) =>
@@ -62,23 +60,24 @@ export default function Elders() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!form.firstName.trim() || !form.lastName.trim()) { toast.error('Name is required'); return }
+    if (!form.firstName.trim() || !form.lastName.trim()) { showErrorToast('Name is required'); return }
     try {
       if (editing) {
         await updateMut.mutateAsync({ id: editing.id, data: form })
-        toast.success('Elder updated')
+        showSuccessToast('Elder updated')
       } else {
         await createMut.mutateAsync(form)
-        toast.success('Elder created')
+        showSuccessToast('Elder created')
       }
       setShowForm(false)
-    } catch (err) { toast.error(err instanceof Error ? err.message : 'Operation failed') }
+    } catch (err) { showErrorToast(err instanceof Error ? err.message : 'Operation failed') }
   }
 
-  async function handleDelete() {
-    if (!deleteTarget) return
-    try { await deleteMut.mutateAsync(deleteTarget.id); toast.success('Elder deleted'); setDeleteTarget(null) }
-    catch (err) { toast.error(err instanceof Error ? err.message : 'Delete failed') }
+  async function handleDelete(id: string) {
+    const confirmed = await showConfirm({ title: 'Delete elder?', text: 'This action cannot be undone.', danger: true })
+    if (!confirmed) return
+    try { await deleteMut.mutateAsync(id); showSuccessToast('Elder deleted') }
+    catch (err) { showErrorToast(err instanceof Error ? err.message : 'Delete failed') }
   }
 
   return (
@@ -128,7 +127,7 @@ export default function Elders() {
                   <div className="table-actions">
                     <button className="table-action-btn" onClick={() => navigate(`/elders/${p.id}`)} title="View"><IconEye /></button>
                     <button className="table-action-btn" onClick={() => openEdit(p)} title="Edit"><IconEdit /></button>
-                    <button className="table-action-btn" style={{ color: 'var(--color-error)' }} onClick={() => setDeleteTarget(p)} title="Delete"><IconTrash /></button>
+                    <button className="table-action-btn" style={{ color: 'var(--color-error)' }} onClick={() => handleDelete(p.id)} title="Delete"><IconTrash /></button>
                   </div>
                 </td>
               </tr>
@@ -178,7 +177,6 @@ export default function Elders() {
         </div>
       )}
 
-      <ConfirmDialog open={!!deleteTarget} title="Delete elder?" message="This action cannot be undone." onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} danger />
     </div>
   )
 }

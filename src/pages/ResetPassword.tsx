@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import toast from 'react-hot-toast'
 import { useConfirmPasswordReset } from '../hooks/useAuth'
 import AuthLayout from '../components/AuthLayout'
 

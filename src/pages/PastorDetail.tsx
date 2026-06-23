@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import toast from 'react-hot-toast'
 import { usePastor, useUpdatePastor, useDeletePastor, usePastorRoles } from '../hooks/usePeople'
 import { useAllChurches } from '../hooks/useChurches'
-import ConfirmDialog from '../shared/components/ConfirmDialog'
+import { showSuccessToast, showErrorToast, showConfirm } from '../shared/utils/swal'
 import type { Person } from '../services/api'
 
 const IconArrowLeft = () => (
@@ -53,7 +52,6 @@ export default function PastorDetail() {
   const deleteMut = useDeletePastor()
 
   const [showEdit, setShowEdit] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState(false)
   const [editForm, setEditForm] = useState<EditForm>({
     firstName: '', lastName: '', middleName: '', email: '', phoneNumber: '',
     gender: 'Male', pastorRoleId: '', churchId: '',
@@ -84,23 +82,28 @@ export default function PastorDetail() {
           churchId: editForm.churchId !== '' ? String(editForm.churchId) : undefined,
         },
       })
-      toast.success('Pastor updated')
+      showSuccessToast('Pastor updated')
       setShowEdit(false)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to update')
+      showErrorToast(err instanceof Error ? err.message : 'Failed to update')
     }
   }
 
   async function handleDelete() {
     if (!pastor) return
+    const confirmed = await showConfirm({
+      title: 'Delete this pastor?',
+      text: 'This action cannot be undone.',
+      confirmButtonText: 'Delete',
+    })
+    if (!confirmed) return
     try {
       await deleteMut.mutateAsync(pastor.id)
-      toast.success('Pastor deleted')
+      showSuccessToast('Pastor deleted')
       navigate('/pastors', { replace: true })
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to delete')
+      showErrorToast(err instanceof Error ? err.message : 'Failed to delete')
     }
-    setDeleteTarget(false)
   }
 
   if (isLoading) {
@@ -153,7 +156,7 @@ export default function PastorDetail() {
             <button className="btn btn-outline btn-sm" onClick={openEdit}>
               <IconEdit /> Edit
             </button>
-            <button className="btn btn-outline btn-sm" style={{ color: 'var(--color-error)' }} onClick={() => setDeleteTarget(true)}>
+            <button className="btn btn-outline btn-sm" style={{ color: 'var(--color-error)' }} onClick={handleDelete}>
               <IconTrash /> Delete
             </button>
           </div>
@@ -231,14 +234,6 @@ export default function PastorDetail() {
         </div>
       )}
 
-      <ConfirmDialog
-        open={deleteTarget}
-        title="Delete this pastor?"
-        message="This action cannot be undone."
-        onConfirm={handleDelete}
-        onCancel={() => setDeleteTarget(false)}
-        danger
-      />
     </div>
   )
 }

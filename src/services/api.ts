@@ -389,46 +389,76 @@ export const churchApi = {
 
 // ─── People (people-service) ───
 
+export interface BaptismRecordDTO {
+  id?: number
+  serialNumber?: number
+  dateOfBaptism?: string
+  worshipCenter?: string
+  bibleVerse?: string
+  baptizedBy?: string
+  remark?: string
+  address?: string
+  imageUri?: string
+}
+
 export interface Person {
+  // New fields (for /api/v1/members)
   id: string
-  userId: string
+  tel?: string
   firstName: string
   middleName?: string
   lastName: string
-  dateOfBirth: string
-  address: string
-  isBaptized: boolean
-  isCommunicant: boolean
   gender: string
-  profilePhotoUrl?: string
-  phoneNumber?: string
+  emailAddress?: string
+  isBaptised: boolean
+  baptised?: boolean
+  baptismRecord?: BaptismRecordDTO
+  // Backward compatible fields (for old API)
+  userId?: string
   email?: string
-  churchId: string
+  phoneNumber?: string
+  isBaptized?: boolean
+  isCommunicant?: boolean
+  churchId?: string
   churchName?: string
+  church?: { id: number; name: string; address?: string }
   position?: string
   pastorRoleId?: number
+  dateOfBirth?: string
+  address?: string
+  profilePhotoUrl?: string
 }
 
 export const peopleApi = {
-  list(params?: { churchId?: string; search?: string; position?: string }) {
+  list(params?: { churchId?: string; search?: string; position?: string; page?: number; size?: number }) {
     const qs = new URLSearchParams()
-    if (params?.churchId) qs.set('churchId', params.churchId)
-    if (params?.search) qs.set('search', params.search)
-    if (params?.position) qs.set('position', params.position)
+    if (params?.churchId) {
+      // For church members use /api/v1/members/church-members/{churchId}
+      return request<PageResponse<Person>>(`/api/v1/members/church-members/${params.churchId}`, {}, PEOPLE_API_BASE)
+    }
+    // Otherwise use /api/v1/members
+    if (params?.page !== undefined) qs.set('page', params.page.toString())
+    if (params?.size !== undefined) qs.set('size', params.size.toString())
     const query = qs.toString() ? `?${qs.toString()}` : ''
-    return request<Person[]>(`/api/v1/people${query}`, {}, PEOPLE_API_BASE)
+    return request<PageResponse<Person>>(`/api/v1/members${query}`, {}, PEOPLE_API_BASE)
   },
   get(id: string) {
-    return request<Person>(`/api/v1/people/${id}`, {}, PEOPLE_API_BASE)
+    return request<Person>(`/api/v1/members/${id}`, {}, PEOPLE_API_BASE)
+  },
+  churchMembers(churchId: number, page = 0, size = 50) {
+    return request<PageResponse<Person>>(`/api/v1/members/church-members/${churchId}?page=${page}&size=${size}`, {}, PEOPLE_API_BASE)
+  },
+  getChurchMember(churchId: number, memberId: number) {
+    return request<Person>(`/api/v1/members/church-members/${churchId}/${memberId}`, {}, PEOPLE_API_BASE)
   },
   create(data: Partial<Person>) {
-    return request<Person>('/api/v1/people', { method: 'POST', body: JSON.stringify(data) }, PEOPLE_API_BASE)
+    return request<Person>('/api/v1/members', { method: 'POST', body: JSON.stringify(data) }, PEOPLE_API_BASE)
   },
   update(id: string, data: Partial<Person>) {
-    return request<Person>(`/api/v1/people/${id}`, { method: 'PUT', body: JSON.stringify(data) }, PEOPLE_API_BASE)
+    return request<Person>(`/api/v1/members/${id}`, { method: 'PUT', body: JSON.stringify(data) }, PEOPLE_API_BASE)
   },
   delete(id: string) {
-    return request(`/api/v1/people/${id}`, { method: 'DELETE' }, PEOPLE_API_BASE)
+    return request(`/api/v1/members/${id}`, { method: 'DELETE' }, PEOPLE_API_BASE)
   },
 }
 
@@ -489,6 +519,10 @@ function mapPastorToPerson(p: PastorResponse): Person {
     churchName: p.church?.name || '',
     position: p.pastorRole?.name || '',
     pastorRoleId: p.pastorRole?.id,
+    // New fields
+    tel: p.tel || '',
+    emailAddress: p.emailAddress,
+    isBaptised: false,
   }
 }
 
@@ -503,6 +537,10 @@ function mapElderToPerson(p: ElderResponse): Person {
     churchName: p.church?.name || '',
     position: p.pastorRole?.name || '',
     pastorRoleId: p.pastorRole?.id,
+    // New fields
+    tel: p.tel || '',
+    emailAddress: p.emailAddress,
+    isBaptised: false,
   }
 }
 
@@ -517,15 +555,19 @@ function mapDeaconToPerson(p: DeaconResponse): Person {
     churchName: p.church?.name || '',
     position: p.pastorRole?.name || '',
     pastorRoleId: p.pastorRole?.id,
+    // New fields
+    tel: p.tel || '',
+    emailAddress: p.emailAddress,
+    isBaptised: false,
   }
 }
 
 function toPersonRequest(data: Partial<Person> & { pastorRoleId?: number }): Record<string, unknown> {
   return {
     firstName: data.firstName, lastName: data.lastName, middleName: data.middleName,
-    emailAddress: data.email,
+    emailAddress: data.email || data.emailAddress,
     pastorRoleId: data.pastorRoleId ?? undefined,
-    tel: data.phoneNumber,
+    tel: data.phoneNumber || data.tel,
     churchId: data.churchId ? Number(data.churchId) : null,
     gender: data.gender === 'Male' ? 'M' : data.gender === 'Female' ? 'F' : data.gender || undefined,
   }

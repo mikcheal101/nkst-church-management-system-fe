@@ -1,8 +1,9 @@
 import { useState, useMemo, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import toast from 'react-hot-toast'
+import { showSuccessToast, showErrorToast } from '../shared/utils/swal'
 import { useChurch, useUpdateChurch, useSubChurches } from '../hooks/useChurches'
+import { useChurchMembers } from '../hooks/usePeople'
 import { unwrap } from '../hooks/useApi'
 import { type PositionHolder, type Church, type Person, peopleApi, ChurchRequest } from '../services/api'
 
@@ -10,9 +11,6 @@ import { type PositionHolder, type Church, type Person, peopleApi, ChurchRequest
 
 const IconChevron = ({ open }: { open: boolean }) => (
   <svg className={`cd-card-chevron${open ? ' is-open' : ''}`} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-)
-const IconPlus = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
 )
 const IconSearch = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -41,7 +39,7 @@ const IconEye = () => (
 
 // ─── Collapsible card ───
 
-function CollapsibleCard({ title, count, defaultOpen = true, onAdd, children }: { title: string; count: number; defaultOpen?: boolean; onAdd?: () => void; children: React.ReactNode }) {
+function CollapsibleCard({ title, count, defaultOpen = false, onAdd, children }: { title: string; count: number; defaultOpen?: boolean; onAdd?: () => void; children: React.ReactNode }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
     <section className={`cd-card${open ? ' is-open' : ''}`}>
@@ -206,10 +204,11 @@ function AssignPersonModal({
       ) as typeof filters
       const searchStr = [trimmed.name, trimmed.email, trimmed.phone].filter(Boolean).join(' ')
       const data = await unwrap(peopleApi.list({ search: searchStr || undefined }))
-      setResults(data.filter((p) => !excludeIds.has(Number(p.userId))))
+      const peopleList = 'content' in data ? data.content : data
+      setResults(peopleList.filter((p) => !excludeIds.has(Number(p.id))))
       setSearched(true)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Search failed')
+      showErrorToast(err instanceof Error ? err.message : 'Search failed')
     } finally {
       setSearching(false)
     }
@@ -220,13 +219,13 @@ function AssignPersonModal({
   const paged = results.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE)
 
   async function handleAssign(person: Person) {
-    setAssigning(person.userId)
+    setAssigning(person.id)
     try {
       await onAssign(person)
-      toast.success(`${person.firstName} ${person.lastName} assigned`)
+      showSuccessToast(`${person.firstName} ${person.lastName} assigned`)
       onClose()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to assign')
+      showErrorToast(err instanceof Error ? err.message : 'Failed to assign')
     } finally {
       setAssigning(null)
     }
@@ -334,14 +333,14 @@ function EditPositionModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!name.trim()) { toast.error('Name is required'); return }
+    if (!name.trim()) { showErrorToast('Name is required'); return }
     setSaving(true)
     try {
       await onSave({ ...holder, name: name.trim(), phoneNumber: phoneNumber || undefined, email: email || undefined })
-      toast.success('Updated')
+      showSuccessToast('Updated')
       onClose()
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to update')
+      showErrorToast(err instanceof Error ? err.message : 'Failed to update')
     } finally {
       setSaving(false)
     }
@@ -391,6 +390,9 @@ export default function ChurchDetail() {
   console.log('subChurches in ChurchDetail:', subChurches); // debug log
   const updateMut = useUpdateChurch()
 
+  const { data: membersPage } = useChurchMembers(churchId)
+  const membersList = membersPage?.content ?? []
+
   const [assignTarget, setAssignTarget] = useState<PositionKey | null>(null)
   const [editHolder, setEditHolder] = useState<{ holder: PositionHolder; key: PositionKey } | null>(null)
 
@@ -413,10 +415,10 @@ export default function ChurchDetail() {
   async function handleAssign(key: PositionKey, person: Person) {
     if (!church) return
     const holder: PositionHolder = {
-      id: Number(person.userId),
+      id: Number(person.id),
       name: `${person.firstName} ${person.lastName}`.trim(),
-      phoneNumber: person.phoneNumber,
-      email: person.email,
+      phoneNumber: person.tel || person.phoneNumber,
+      email: person.emailAddress || person.email,
     }
     await updateMut.mutateAsync({
       id: church.id,
@@ -443,7 +445,7 @@ export default function ChurchDetail() {
       id: church.id,
       data: buildUpdate({ [key]: arr }),
     })
-    toast.success(`${holder.name} removed`)
+    showSuccessToast(`${holder.name} removed`)
   }
 
   const positionExcludeIds = useMemo(() => {
@@ -555,6 +557,37 @@ export default function ChurchDetail() {
             searchPlaceholder="Search sub churches…"
             emptyMessage="No sub churches"
             actions={childChurchActions}
+          />
+        </CollapsibleCard>
+
+        <CollapsibleCard title="Members" count={membersList.length}>
+          <SearchableTable
+            data={membersList}
+            columns={[
+              { key: 'name', header: 'Name', render: (p: Person) => (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 500 }}>
+                  <span className="crud-avatar-sm">{p.firstName?.charAt(0)}{p.lastName?.charAt(0)}</span>
+                  {p.firstName} {p.lastName}
+                </span>
+              )},
+              { key: 'emailAddress', header: 'Email', render: (p: Person) => p.emailAddress || '—' },
+              { key: 'tel', header: 'Phone', render: (p: Person) => p.tel || '—' },
+              { key: 'gender', header: 'Gender', render: (p: Person) => (
+                <span className="crud-gender">{p.gender}</span>
+              )},
+              { key: 'status', header: 'Status', render: (p: Person) => (
+                <span className={`status-badge ${(p.isBaptised ?? p.baptised) ? 'status-active' : 'status-inactive'}`}>
+                  {(p.isBaptised ?? p.baptised) ? 'Communicant Member' : 'Non Communicant Member'}
+                </span>
+              )},
+            ]}
+            searchKeys={['firstName', 'lastName', 'emailAddress', 'tel']}
+            searchPlaceholder="Search members…"
+            emptyMessage="No members in this church"
+            pageSize={10}
+            actions={[
+              { label: 'View', icon: <IconEye />, onClick: (p: Person) => navigate(`/members/${p.id}`) },
+            ]}
           />
         </CollapsibleCard>
       </div>

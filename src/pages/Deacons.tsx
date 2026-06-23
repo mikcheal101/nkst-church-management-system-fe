@@ -2,9 +2,8 @@
 
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import toast from 'react-hot-toast'
 import { useDeaconsList, useCreateDeacon, useUpdateDeacon, useDeleteDeacon } from '../hooks/usePeople'
-import ConfirmDialog from '../shared/components/ConfirmDialog'
+import { showSuccessToast, showErrorToast, showConfirm } from '../shared/utils/swal'
 import type { Person } from '../services/api'
 
 const IconPlus = () => (
@@ -42,8 +41,6 @@ export default function Deacons() {
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Person | null>(null)
   const [form, setForm] = useState<FormData>(emptyForm)
-  const [deleteTarget, setDeleteTarget] = useState<Person | null>(null)
-
   const filtered = query.trim()
     ? deacons.filter((p) =>
         `${p.firstName} ${p.lastName} ${p.email ?? ''} ${p.phoneNumber ?? ''}`.toLowerCase().includes(query.toLowerCase()),
@@ -62,23 +59,24 @@ export default function Deacons() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!form.firstName.trim() || !form.lastName.trim()) { toast.error('Name is required'); return }
+    if (!form.firstName.trim() || !form.lastName.trim()) { showErrorToast('Name is required'); return }
     try {
       if (editing) {
         await updateMut.mutateAsync({ id: editing.id, data: form })
-        toast.success('Deacon updated')
+        showSuccessToast('Deacon updated')
       } else {
         await createMut.mutateAsync(form)
-        toast.success('Deacon created')
+        showSuccessToast('Deacon created')
       }
       setShowForm(false)
-    } catch (err) { toast.error(err instanceof Error ? err.message : 'Operation failed') }
+    } catch (err) { showErrorToast(err instanceof Error ? err.message : 'Operation failed') }
   }
 
-  async function handleDelete() {
-    if (!deleteTarget) return
-    try { await deleteMut.mutateAsync(deleteTarget.id); toast.success('Deacon deleted'); setDeleteTarget(null) }
-    catch (err) { toast.error(err instanceof Error ? err.message : 'Delete failed') }
+  async function handleDelete(person: Person) {
+    const confirmed = await showConfirm({ title: 'Delete deacon?', text: 'This action cannot be undone.', danger: true })
+    if (!confirmed) return
+    try { await deleteMut.mutateAsync(person.id); showSuccessToast('Deacon deleted') }
+    catch (err) { showErrorToast(err instanceof Error ? err.message : 'Delete failed') }
   }
 
   return (
@@ -128,7 +126,7 @@ export default function Deacons() {
                   <div className="table-actions">
                     <button className="table-action-btn" onClick={() => navigate(`/deacons/${p.id}`)} title="View"><IconEye /></button>
                     <button className="table-action-btn" onClick={() => openEdit(p)} title="Edit"><IconEdit /></button>
-                    <button className="table-action-btn" style={{ color: 'var(--color-error)' }} onClick={() => setDeleteTarget(p)} title="Delete"><IconTrash /></button>
+                    <button className="table-action-btn" style={{ color: 'var(--color-error)' }} onClick={() => handleDelete(p)} title="Delete"><IconTrash /></button>
                   </div>
                 </td>
               </tr>
@@ -178,7 +176,6 @@ export default function Deacons() {
         </div>
       )}
 
-      <ConfirmDialog open={!!deleteTarget} title="Delete deacon?" message="This action cannot be undone." onConfirm={handleDelete} onCancel={() => setDeleteTarget(null)} danger />
     </div>
   )
 }

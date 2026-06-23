@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import toast from 'react-hot-toast'
+import { showSuccessToast, showErrorToast } from '../shared/utils/swal'
 import { useAuth } from '../context/AuthContext'
 import { useRolesList, useCreateRole, useUpdateRole, useDeleteRole } from '../hooks/useRoles'
 import { useUsers, useRegister, useAssignRole } from '../hooks/useAuth'
@@ -88,14 +88,14 @@ function RolesPanel() {
     try {
       if (editingRole && editingRole.id) {
         await updateMut.mutateAsync({ id: editingRole.id, data: payload })
-        toast.success('Role updated')
+        showSuccessToast('Role updated')
       } else {
         await createMut.mutateAsync(payload as any)
-        toast.success('Role created')
+        showSuccessToast('Role created')
       }
       setShowDialog(false)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Operation failed')
+      showErrorToast(err instanceof Error ? err.message : 'Operation failed')
     }
   }
 
@@ -104,9 +104,9 @@ function RolesPanel() {
     if (!window.confirm(t('common.confirm'))) return
     try {
       await deleteMut.mutateAsync(role.id)
-      toast.success('Role deleted')
+      showSuccessToast('Role deleted')
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Delete failed')
+      showErrorToast(err instanceof Error ? err.message : 'Delete failed')
     }
   }
 
@@ -228,10 +228,10 @@ function UsersPanel() {
       for (const role of editRoles) {
         await assignRoleMut.mutateAsync({ userId: editingUser.id, roleId: role })
       }
-      toast.success(t('churchUsers.userUpdated'))
+      showSuccessToast(t('churchUsers.userUpdated'))
       setEditingUser(null)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Update failed')
+      showErrorToast(err instanceof Error ? err.message : 'Update failed')
     }
   }
 
@@ -245,14 +245,14 @@ function UsersPanel() {
           await assignRoleMut.mutateAsync({ userId: '', roleId: role })
         }
       }
-      toast.success('User created')
+      showSuccessToast('User created')
       setShowAdd(false)
       setNewUsername('')
       setNewPassword('')
       setNewPhone('')
       setNewRoles(['MEMBER'])
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Create failed')
+      showErrorToast(err instanceof Error ? err.message : 'Create failed')
     }
   }
 
@@ -386,8 +386,8 @@ function ConfigPanel() {
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     updateMut.mutate(form, {
-      onSuccess: () => { toast.success(t('common.success')); setDirty(false) },
-      onError: (err) => toast.error(err instanceof Error ? err.message : 'Update failed'),
+      onSuccess: () => { showSuccessToast(t('common.success')); setDirty(false) },
+      onError: (err) => showErrorToast(err instanceof Error ? err.message : 'Update failed'),
     })
   }
 

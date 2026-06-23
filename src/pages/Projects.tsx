@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import toast from 'react-hot-toast'
+import { showSuccessToast, showErrorToast } from '../shared/utils/swal'
 import { usePendingTasks, useTakeAction } from '../hooks/useWorkflows'
 import DataTable from '../shared/components/DataTable'
 
@@ -41,18 +41,18 @@ export default function Projects() {
   async function handleApprove(stepId: string) {
     try {
       await takeActionMut.mutateAsync({ stepId, data: { action: 'APPROVE', comments: '' } })
-      toast.success('Step approved')
+      showSuccessToast('Step approved')
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Action failed')
+      showErrorToast(err instanceof Error ? err.message : 'Action failed')
     }
   }
 
   async function handleReject(stepId: string) {
     try {
       await takeActionMut.mutateAsync({ stepId, data: { action: 'REJECT', comments: '' } })
-      toast.success('Step rejected')
+      showSuccessToast('Step rejected')
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Action failed')
+      showErrorToast(err instanceof Error ? err.message : 'Action failed')
     }
   }
 

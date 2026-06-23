@@ -4,7 +4,7 @@
 // Members use the people-service endpoint.
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { peopleApi, pastorsApi, eldersApi, deaconsApi, pastorRolesApi, type Person } from '../services/api'
+import { peopleApi, pastorsApi, eldersApi, deaconsApi, pastorRolesApi, type Person, type PageResponse } from '../services/api'
 import { unwrap } from './useApi'
 
 export function usePastorRoles() {
@@ -18,10 +18,34 @@ export function usePastorRoles() {
   })
 }
 
-export function usePeopleList(params?: { churchId?: string; search?: string; position?: string }) {
-  return useQuery<Person[]>({
+export function usePeopleList(params?: { churchId?: string; search?: string; position?: string; page?: number; size?: number }) {
+  return useQuery<PageResponse<Person>>({
     queryKey: ['people', params],
     queryFn: () => unwrap(peopleApi.list(params)),
+  })
+}
+
+export function usePerson(id: string | undefined) {
+  return useQuery<Person>({
+    queryKey: ['person', id],
+    queryFn: () => unwrap(peopleApi.get(id!)),
+    enabled: !!id,
+  })
+}
+
+export function useChurchMember(churchId: number | null, memberId: number | null) {
+  return useQuery<Person>({
+    queryKey: ['church-member', churchId, memberId],
+    queryFn: () => unwrap(peopleApi.getChurchMember(churchId!, memberId!)),
+    enabled: churchId != null && memberId != null,
+  })
+}
+
+export function useChurchMembers(churchId: number | null) {
+  return useQuery<PageResponse<Person>>({
+    queryKey: ['church-members', churchId],
+    queryFn: () => unwrap(peopleApi.churchMembers(churchId!)),
+    enabled: churchId != null,
   })
 }
 

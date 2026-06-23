@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import toast from 'react-hot-toast'
+import { showSuccessToast, showErrorToast } from '../shared/utils/swal'
 import { useContributionsList, useRecordContribution } from '../hooks/useContributions'
 import DataTable from '../shared/components/DataTable'
 
@@ -17,7 +17,7 @@ export default function Contributions() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (!form.amount || !form.contributorName.trim()) {
-      toast.error(t('validation.requiredFields'))
+      showErrorToast(t('validation.requiredFields'))
       return
     }
     try {
@@ -28,11 +28,11 @@ export default function Contributions() {
         notes: form.notes,
         contributorName: form.contributorName,
       })
-      toast.success(t('contributions.createSuccess'))
+      showSuccessToast(t('contributions.createSuccess'))
       setShowForm(false)
       setForm({ amount: '', currency: 'NGN', type: 'tithe', notes: '', contributorName: '' })
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Record failed')
+      showErrorToast(err instanceof Error ? err.message : 'Record failed')
     }
   }
 
