@@ -2,10 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { churchApi, type Church, type ChurchRequest, type PageResponse } from '../services/api'
 import { unwrap } from './useApi'
 
-export function useChurches(page: number, size = 10) {
+export function useChurches(page: number, size = 10, search?: string, sort?: string) {
   return useQuery<PageResponse<Church>>({
-    queryKey: ['churches', page, size],
-    queryFn: () => unwrap(churchApi.list(page, size)),
+    queryKey: ['churches', page, size, search, sort],
+    queryFn: () => unwrap(churchApi.list(page, size, search, sort)),
     placeholderData: (prev) => prev,
   })
 }

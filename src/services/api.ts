@@ -367,8 +367,11 @@ export interface PageResponse<T> {
 }
 
 export const churchApi = {
-  list(page = 0, size = 10) {
-    return request<PageResponse<Church>>(`/api/v1/churches?page=${page}&size=${size}`, {}, CHURCH_API_BASE)
+  list(page = 0, size = 10, search?: string, sort?: string) {
+    const qs = new URLSearchParams({ page: String(page), size: String(size) })
+    if (search) qs.set('search', search)
+    if (sort) qs.set('sort', sort)
+    return request<PageResponse<Church>>(`/api/v1/churches?${qs.toString()}`, {}, CHURCH_API_BASE)
   },
   get(id: number) {
     return request<Church>(`/api/v1/churches/${id}`, {}, CHURCH_API_BASE)
@@ -402,7 +405,6 @@ export interface BaptismRecordDTO {
 }
 
 export interface Person {
-  // New fields (for /api/v1/members)
   id: string
   tel?: string
   firstName: string
@@ -413,43 +415,37 @@ export interface Person {
   isBaptised: boolean
   baptised?: boolean
   baptismRecord?: BaptismRecordDTO
-  // Backward compatible fields (for old API)
-  userId?: string
-  email?: string
-  phoneNumber?: string
-  isBaptized?: boolean
-  isCommunicant?: boolean
+  church?: Church
   churchId?: string
   churchName?: string
-  church?: { id: number; name: string; address?: string }
   position?: string
   pastorRoleId?: number
   dateOfBirth?: string
   address?: string
   profilePhotoUrl?: string
+  userId?: string
+  email?: string
+  phoneNumber?: string
+  isBaptized?: boolean
+  isCommunicant?: boolean
 }
 
 export const peopleApi = {
-  list(params?: { churchId?: string; search?: string; position?: string; page?: number; size?: number }) {
+  list(params?: { churchId?: string; search?: string; position?: string; page?: number; size?: number; sort?: string }) {
     const qs = new URLSearchParams()
     if (params?.churchId) {
-      // For church members use /api/v1/members/church-members/{churchId}
       return request<PageResponse<Person>>(`/api/v1/members/church-members/${params.churchId}`, {}, PEOPLE_API_BASE)
     }
-    // Otherwise use /api/v1/members
     if (params?.page !== undefined) qs.set('page', params.page.toString())
     if (params?.size !== undefined) qs.set('size', params.size.toString())
+    if (params?.search) qs.set('search', params.search)
+    if (params?.position) qs.set('position', params.position)
+    if (params?.sort) qs.set('sort', params.sort)
     const query = qs.toString() ? `?${qs.toString()}` : ''
     return request<PageResponse<Person>>(`/api/v1/members${query}`, {}, PEOPLE_API_BASE)
   },
   get(id: string) {
     return request<Person>(`/api/v1/members/${id}`, {}, PEOPLE_API_BASE)
-  },
-  churchMembers(churchId: number, page = 0, size = 50) {
-    return request<PageResponse<Person>>(`/api/v1/members/church-members/${churchId}?page=${page}&size=${size}`, {}, PEOPLE_API_BASE)
-  },
-  getChurchMember(churchId: number, memberId: number) {
-    return request<Person>(`/api/v1/members/church-members/${churchId}/${memberId}`, {}, PEOPLE_API_BASE)
   },
   create(data: Partial<Person>) {
     return request<Person>('/api/v1/members', { method: 'POST', body: JSON.stringify(data) }, PEOPLE_API_BASE)

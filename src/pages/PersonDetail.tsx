@@ -1,120 +1,175 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import toast from 'react-hot-toast'
 import { usePerson, useUpdatePerson, useDeletePerson } from '../hooks/usePeople'
-import { useAllChurches } from '../hooks/useChurches'
-import { showSuccessToast, showErrorToast, showConfirm } from '../shared/utils/swal'
+import ConfirmDialog from '../shared/components/ConfirmDialog'
 
 const IconArrowLeft = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
 )
 const IconEdit = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
 )
 const IconTrash = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
 )
 const IconPhone = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
 )
 const IconEmail = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
 )
 const IconUser = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+)
+const IconCalendar = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+)
+const IconMapPin = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
 )
 const IconChurch = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 3h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M9 22V8l6 14"/><path d="M9 8h6"/></svg>
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
 )
 const IconCross = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v20M2 12h20" strokeWidth="3"/></svg>
 )
+const IconClose = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+)
+const IconX = () => (
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+)
+const IconCheck = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+)
+const IconChevronRight = () => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+)
+const IconVenue = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+)
+const IconBook = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+)
+
+function formatDate(dateStr?: string) {
+  if (!dateStr) return null
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      year: 'numeric', month: 'long', day: 'numeric',
+    }).format(new Date(dateStr))
+  } catch {
+    return dateStr
+  }
+}
+
+function computeAge(dateStr?: string): number | null {
+  if (!dateStr) return null
+  const birth = new Date(dateStr)
+  const today = new Date()
+  let age = today.getFullYear() - birth.getFullYear()
+  const m = today.getMonth() - birth.getMonth()
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--
+  return age
+}
+
+function Card({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+  return (
+    <div style={{
+      background: 'var(--color-surface)',
+      border: '1px solid var(--color-border)',
+      borderRadius: 10,
+      overflow: 'hidden',
+    }}>
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: '0.5rem',
+        padding: '0.75rem 1rem',
+        borderBottom: '1px solid var(--color-border)',
+        background: 'var(--color-bg)',
+      }}>
+        <span style={{ color: 'var(--color-primary)', display: 'flex', flexShrink: 0 }}>{icon}</span>
+        <span style={{ fontSize: '0.6875rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-secondary)' }}>
+          {title}
+        </span>
+      </div>
+      <div style={{ padding: '0.75rem 1rem' }}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function Field({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div style={{ padding: '0.375rem 0' }}>
+      <div style={{ fontSize: '0.6875rem', fontWeight: 500, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 2 }}>
+        {label}
+      </div>
+      <div style={{ fontSize: '0.875rem', color: 'var(--color-text)', fontWeight: 500 }}>
+        {value}
+      </div>
+    </div>
+  )
+}
+
+function Divider() {
+  return <div style={{ height: 1, background: 'var(--color-border)', margin: '0.25rem 0' }} />
+}
+
+function Muted({ text }: { text: string }) {
+  return <span style={{ color: 'var(--color-text-muted)', fontStyle: 'italic', fontWeight: 400 }}>{text}</span>
+}
+
+function StatusBadge({ active, label }: { active: boolean; label: string }) {
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: '0.375rem',
+      padding: '0.125rem 0.5rem', borderRadius: 999,
+      fontSize: '0.75rem', fontWeight: 600,
+      background: active ? 'color-mix(in srgb, var(--color-success) 12%, transparent)' : 'color-mix(in srgb, var(--color-text-muted) 10%, transparent)',
+      color: active ? 'var(--color-success)' : 'var(--color-text-muted)',
+      border: `1px solid ${active ? 'color-mix(in srgb, var(--color-success) 20%, transparent)' : 'color-mix(in srgb, var(--color-text-muted) 15%, transparent)'}`,
+    }}>
+      <span style={{
+        display: 'inline-block', width: 5, height: 5, borderRadius: '50%',
+        background: active ? 'var(--color-success)' : 'var(--color-text-muted)',
+      }} />
+      {label}
+    </span>
+  )
+}
 
 export default function PersonDetail() {
   const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+
   const { data: person, isLoading } = usePerson(id)
-  const { data: churchesPage } = useAllChurches()
-  const churches = churchesPage?.content ?? []
   const updateMut = useUpdatePerson()
   const deleteMut = useDeletePerson()
 
+  const [deleteTarget, setDeleteTarget] = useState(false)
   const [showEdit, setShowEdit] = useState(false)
   const [editForm, setEditForm] = useState({
-    firstName: '', lastName: '', middleName: '', emailAddress: '', tel: '',
-    gender: 'MALE', churchId: '', isBaptised: false,
-    serialNumber: '', dateOfBaptism: '', worshipCenter: '',
-    bibleVerse: '', baptisedBy: '', address: '', remark: '',
+    firstName: '', lastName: '', middleName: '', gender: 'Male',
+    emailAddress: '', tel: '', dateOfBirth: '', address: '',
+    isBaptised: false,
   })
-
-  function openEdit() {
-    if (!person) return
-    setEditForm({
-      firstName: person.firstName, lastName: person.lastName,
-      middleName: person.middleName || '',
-      emailAddress: person.emailAddress || '', tel: person.tel || '',
-      gender: person.gender, churchId: person.church ? String(person.church.id) : person.churchId ? String(person.churchId) : '',
-      isBaptised: person.isBaptised ?? person.baptised ?? false,
-      serialNumber: person.baptismRecord?.serialNumber != null ? String(person.baptismRecord.serialNumber) : '',
-      dateOfBaptism: person.baptismRecord?.dateOfBaptism || '',
-      worshipCenter: person.baptismRecord?.worshipCenter || '',
-      bibleVerse: person.baptismRecord?.bibleVerse || '',
-      baptisedBy: person.baptismRecord?.baptizedBy || '',
-      address: person.baptismRecord?.address || '',
-      remark: person.baptismRecord?.remark || '',
-    })
-    setShowEdit(true)
-  }
-
-  async function handleEdit(e: React.FormEvent) {
-    e.preventDefault()
-    if (!person) return
-    if (!editForm.churchId.trim()) { showErrorToast('Church is required'); return }
-    const payload: Record<string, unknown> = {
-      firstName: editForm.firstName, lastName: editForm.lastName,
-      middleName: editForm.middleName || null,
-      emailAddress: editForm.emailAddress, tel: editForm.tel,
-      gender: editForm.gender, churchId: Number(editForm.churchId),
-      isBaptised: editForm.isBaptised,
-    }
-    if (editForm.isBaptised) {
-      payload.serialNumber = editForm.serialNumber ? Number(editForm.serialNumber) : null
-      payload.dateOfBaptism = editForm.dateOfBaptism ? new Date(editForm.dateOfBaptism).toISOString() : null
-      payload.worshipCenter = editForm.worshipCenter || null
-      payload.bibleVerse = editForm.bibleVerse || null
-      payload.baptisedBy = editForm.baptisedBy || null
-      payload.address = editForm.address || null
-      payload.remark = editForm.remark || null
-    }
-    try {
-      await updateMut.mutateAsync({ id: person.id, data: payload as any })
-      showSuccessToast('Updated')
-      setShowEdit(false)
-    } catch (err) {
-      showErrorToast(err instanceof Error ? err.message : 'Failed to update')
-    }
-  }
-
-  async function handleDelete() {
-    if (!person) return
-    const confirmed = await showConfirm({ title: 'Delete this member?', text: 'This action cannot be undone.', danger: true })
-    if (!confirmed) return
-    try {
-      await deleteMut.mutateAsync(person.id)
-      showSuccessToast('Deleted')
-      navigate('/members', { replace: true })
-    } catch (err) {
-      showErrorToast(err instanceof Error ? err.message : 'Failed to delete')
-    }
-  }
 
   if (isLoading) {
     return (
-      <div className="page">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4rem 1rem', color: 'var(--color-text-muted)', fontSize: '0.9375rem' }}>
-          <span className="spinner" style={{ borderColor: 'var(--color-border)', borderTopColor: 'var(--color-primary)' }}></span>
-          <span style={{ marginLeft: '0.75rem' }}>{t('common.loading')}</span>
+      <div style={{ maxWidth: 960, margin: '0 auto', padding: '2rem' }}>
+        <div style={{ textAlign: 'center', padding: '5rem 1rem' }}>
+          <div style={{
+            display: 'inline-block', width: 28, height: 28,
+            border: '2px solid var(--color-border)', borderTopColor: 'var(--color-primary)',
+            borderRadius: '50%', animation: 'spin 0.6s linear infinite',
+          }} />
+          <div style={{ marginTop: '0.75rem', fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
+            {t('common.loading')}
+          </div>
         </div>
       </div>
     )
@@ -122,366 +177,407 @@ export default function PersonDetail() {
 
   if (!person) {
     return (
-      <div className="page">
-        <div className="cd-empty">
-          <div style={{ fontSize: '2.5rem', marginBottom: '0.5rem', opacity: 0.3 }}>404</div>
-          <h2 style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--color-text)', marginBottom: '0.25rem' }}>Member not found</h2>
-          <p style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)', marginBottom: '1rem' }}>The member you're looking for doesn't exist or has been removed.</p>
-          <button className="btn btn-outline" onClick={() => navigate('/members')}><IconArrowLeft /> Back to Members</button>
+      <div style={{ maxWidth: 960, margin: '0 auto', padding: '2rem' }}>
+        <div style={{ textAlign: 'center', padding: '5rem 1rem' }}>
+          <div style={{
+            width: 48, height: 48, borderRadius: '50%',
+            background: 'var(--color-bg)', margin: '0 auto 0.75rem',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            color: 'var(--color-text-muted)',
+          }}>
+            <IconUser />
+          </div>
+          <h2 style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '0.25rem', color: 'var(--color-text)' }}>
+            Member not found
+          </h2>
+          <p style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)', marginBottom: '1.25rem' }}>
+            This member may have been removed or the link is incorrect.
+          </p>
+          <button className="btn btn-outline" onClick={() => navigate('/members')}>
+            <IconArrowLeft /> Back to Members
+          </button>
         </div>
       </div>
     )
   }
 
-  const isBaptised = person.isBaptised ?? person.baptised ?? false
-  const church = person.church ?? churches.find((c) => String(c.id) === person.churchId)
-  const label = 'Member'
-  const rec = person.baptismRecord
+  const baptised = person.baptised ?? person.isBaptised ?? person.isBaptized ?? person.isCommunicant ?? false
+  const initials = `${(person.firstName || '')[0] || ''}${(person.lastName || '')[0] || ''}`
+  const fullName = [person.firstName, person.middleName, person.lastName].filter(Boolean).join(' ')
+  const record = person.baptismRecord
+  const age = computeAge(person.dateOfBirth)
+  const contactEmail = person.emailAddress || person.email
+  const contactPhone = person.tel || person.phoneNumber
+  const church = person.church
+  const churchName = church?.name ?? person.churchName
+  const churchId = church?.id ?? (person.churchId ? Number(person.churchId) : null)
 
-  function renderEditForm() {
-    return (
-      <div className="mf-overlay" onClick={() => setShowEdit(false)}>
-        <div className="mf-dialog" onClick={(e) => e.stopPropagation()}>
-          <div className="mf-header">
-            <div className="mf-header-icon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-            </div>
-            <div className="mf-header-text">
-              <h3 className="mf-header-title">Edit {label}</h3>
-              <p className="mf-header-sub">Update member information</p>
-            </div>
-            <button type="button" className="mf-close" onClick={() => setShowEdit(false)} aria-label="Close">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-          </div>
-          <form onSubmit={handleEdit}>
-            <div className="mf-body">
-              <div className="mf-section">
-                <div className="mf-section-title"><IconUser /> Personal Information</div>
-                <div className="mf-grid">
-                  <div className="mf-field">
-                    <label className="mf-label">First Name <span className="required">*</span></label>
-                    <input className="mf-input" value={editForm.firstName} onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })} />
-                  </div>
-                  <div className="mf-field">
-                    <label className="mf-label">Last Name <span className="required">*</span></label>
-                    <input className="mf-input" value={editForm.lastName} onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })} />
-                  </div>
-                  <div className="mf-field">
-                    <label className="mf-label">Middle Name</label>
-                    <input className="mf-input" value={editForm.middleName} onChange={(e) => setEditForm({ ...editForm, middleName: e.target.value })} placeholder="Optional" />
-                  </div>
-                  <div className="mf-field">
-                    <label className="mf-label">Gender <span className="required">*</span></label>
-                    <select className="mf-input" value={editForm.gender} onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}>
-                      <option value="MALE">Male</option>
-                      <option value="FEMALE">Female</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-              <div className="mf-section">
-                <div className="mf-section-title"><IconPhone /> Contact Details</div>
-                <div className="mf-grid">
-                  <div className="mf-field">
-                    <label className="mf-label">Email <span className="required">*</span></label>
-                    <input className="mf-input" type="email" value={editForm.emailAddress} onChange={(e) => setEditForm({ ...editForm, emailAddress: e.target.value })} />
-                  </div>
-                  <div className="mf-field">
-                    <label className="mf-label">Phone <span className="required">*</span></label>
-                    <input className="mf-input" type="tel" value={editForm.tel} onChange={(e) => setEditForm({ ...editForm, tel: e.target.value })} />
-                  </div>
-                </div>
-              </div>
-              <div className="mf-section">
-                <div className="mf-section-title"><IconChurch /> Church & Status</div>
-                <div className="mf-grid">
-                  <div className="mf-field">
-                    <label className="mf-label">Church <span className="required">*</span></label>
-                    <select className="mf-input" value={editForm.churchId} onChange={(e) => setEditForm({ ...editForm, churchId: e.target.value })}>
-                      <option value="">Select a church…</option>
-                      {churches.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select>
-                  </div>
-                  <div className="mf-field">
-                    <label className="mf-label">Status</label>
-                    <div className="mf-toggle-wrap">
-                      <label className="mf-toggle">
-                        <input type="checkbox" checked={editForm.isBaptised} onChange={(e) => setEditForm({ ...editForm, isBaptised: e.target.checked })} />
-                        <span className="mf-toggle-slider"></span>
-                      </label>
-                      <span className="mf-toggle-label">Communicant Member</span>
-                      <span className="mf-toggle-hint">{editForm.isBaptised ? 'Yes' : 'No'}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              {editForm.isBaptised && (
-                <div className="mf-section">
-                  <div className="mf-section-title"><IconCross /> Baptism Details</div>
-                  <div className="mf-grid">
-                    <div className="mf-field">
-                      <label className="mf-label">Serial Number <span className="required">*</span></label>
-                      <input className="mf-input" type="number" value={editForm.serialNumber} onChange={(e) => setEditForm({ ...editForm, serialNumber: e.target.value })} placeholder="e.g. 1001" />
-                    </div>
-                    <div className="mf-field">
-                      <label className="mf-label">Date of Baptism <span className="required">*</span></label>
-                      <input className="mf-input" type="date" max={new Date().toISOString().split('T')[0]} value={editForm.dateOfBaptism} onChange={(e) => setEditForm({ ...editForm, dateOfBaptism: e.target.value })} />
-                    </div>
-                    <div className="mf-field">
-                      <label className="mf-label">Worship Center <span className="required">*</span></label>
-                      <input className="mf-input" value={editForm.worshipCenter} onChange={(e) => setEditForm({ ...editForm, worshipCenter: e.target.value })} placeholder="NKST Headquarters" />
-                    </div>
-                    <div className="mf-field">
-                      <label className="mf-label">Bible Verse <span className="required">*</span></label>
-                      <input className="mf-input" value={editForm.bibleVerse} onChange={(e) => setEditForm({ ...editForm, bibleVerse: e.target.value })} placeholder="Matthew 28:19" />
-                    </div>
-                    <div className="mf-field">
-                      <label className="mf-label">Baptized By <span className="required">*</span></label>
-                      <input className="mf-input" value={editForm.baptisedBy} onChange={(e) => setEditForm({ ...editForm, baptisedBy: e.target.value })} placeholder="Rev. John Doe" />
-                    </div>
-                    <div className="mf-field">
-                      <label className="mf-label">Address</label>
-                      <input className="mf-input" value={editForm.address} onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} placeholder="Baptism location" />
-                    </div>
-                    <div className="mf-field full">
-                      <label className="mf-label">Remark</label>
-                      <textarea className="mf-input" rows={2} value={editForm.remark} onChange={(e) => setEditForm({ ...editForm, remark: e.target.value })} placeholder="Additional notes…" style={{ resize: 'vertical' }} />
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="mf-footer">
-              <button type="button" className="mf-btn mf-btn-cancel" onClick={() => setShowEdit(false)}>Cancel</button>
-              <button type="submit" className="mf-btn mf-btn-save" disabled={updateMut.isPending}>
-                {updateMut.isPending && <span className="mf-spinner"></span>}
-                {updateMut.isPending ? 'Saving…' : 'Update Member'}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    )
+  function openEdit() {
+    if (!person) return
+    setEditForm({
+      firstName: person.firstName,
+      lastName: person.lastName,
+      middleName: person.middleName || '',
+      gender: person.gender || 'Male',
+      emailAddress: person.emailAddress || person.email || '',
+      tel: person.tel || person.phoneNumber || '',
+      dateOfBirth: person.dateOfBirth || '',
+      address: person.address || '',
+      isBaptised: person.baptised ?? person.isBaptised ?? person.isBaptized ?? person.isCommunicant ?? false,
+    })
+    setShowEdit(true)
+  }
+
+  async function handleEdit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!person) return
+    try {
+      await updateMut.mutateAsync({ id: person.id, data: editForm })
+      toast.success('Member updated')
+      setShowEdit(false)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update')
+    }
+  }
+
+  async function handleDelete() {
+    if (!person) return
+    try {
+      await deleteMut.mutateAsync(person.id)
+      toast.success('Member deleted')
+      navigate('/members', { replace: true })
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to delete')
+    }
+    setDeleteTarget(false)
   }
 
   return (
-    <div className="page" style={{ maxWidth: 900, margin: '0 auto' }}>
-      {/* Breadcrumb */}
-      <nav style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.5rem', fontSize: '0.8125rem' }}>
-        <button onClick={() => navigate('/members')} style={{ border: 'none', background: 'none', color: 'var(--color-primary)', fontWeight: 500, cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center', gap: '0.375rem' }}>
+    <div style={{ maxWidth: 960, margin: '0 auto', padding: '1.5rem' }}>
+      <nav style={{
+        display: 'flex', alignItems: 'center', gap: '0.375rem',
+        marginBottom: '1.25rem', fontSize: '0.8125rem',
+      }}>
+        <button
+          style={{
+            border: 'none', background: 'none', padding: 0,
+            color: 'var(--color-primary)', fontSize: 'inherit',
+            fontWeight: 500, cursor: 'pointer',
+            display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
+          }}
+          onClick={() => navigate('/members')}
+        >
           <IconArrowLeft /> Members
         </button>
         <span style={{ color: 'var(--color-text-muted)' }}>/</span>
-        <span style={{ color: 'var(--color-text-secondary)', fontWeight: 500 }}>{person.firstName} {person.lastName}</span>
+        <span style={{ color: 'var(--color-text-secondary)', fontWeight: 500 }}>{fullName}</span>
       </nav>
 
-      {/* Profile hero */}
       <div style={{
-        background: 'var(--color-surface)',
+        borderRadius: 10,
         border: '1px solid var(--color-border)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '2rem 2rem 1.75rem',
         marginBottom: '1.5rem',
-        boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
+        overflow: 'hidden',
       }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1.25rem' }}>
-          <div style={{
-            width: 64, height: 64, borderRadius: '50%',
-            background: 'linear-gradient(135deg, var(--color-primary), var(--color-primary-dark))',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: '#fff', fontSize: '1.375rem', fontWeight: 700,
-            flexShrink: 0, boxShadow: '0 2px 8px rgba(139,26,26,0.25)',
-          }}>
-            {person.firstName.charAt(0)}{person.lastName.charAt(0)}
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <h1 style={{ fontSize: '1.375rem', fontWeight: 700, margin: 0, color: 'var(--color-text)', lineHeight: 1.3 }}>
-              {person.firstName} {person.lastName}
-            </h1>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.25rem' }}>
-              <span style={{
-                display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
-                padding: '0.125rem 0.5rem', borderRadius: 999, fontSize: '0.6875rem', fontWeight: 600,
-                background: 'color-mix(in srgb, var(--color-primary) 10%, transparent)',
-                color: 'var(--color-primary)',
-              }}>{label}</span>
-              <span className={`status-badge ${isBaptised ? 'status-active' : 'status-inactive'}`}>
-                {isBaptised ? 'Communicant Member' : 'Non Communicant Member'}
-              </span>
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: '0.5rem', flexShrink: 0 }}>
-            <button className="btn btn-outline btn-sm" onClick={openEdit}><IconEdit /> Edit</button>
-            <button className="btn btn-outline btn-sm" style={{ color: 'var(--color-error)' }} onClick={handleDelete}><IconTrash /> Delete</button>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap', marginTop: '1.25rem', paddingTop: '1.25rem', borderTop: '1px solid var(--color-border)' }}>
-          {person.emailAddress && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
-              <IconEmail />
-              <span style={{ color: 'var(--color-text)' }}>{person.emailAddress}</span>
-            </div>
-          )}
-          {person.tel && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
-              <IconPhone />
-              <span style={{ color: 'var(--color-text)' }}>{person.tel}</span>
-            </div>
-          )}
-          {church && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
-              <IconChurch />
-              <span style={{ color: 'var(--color-text)' }}>{church.name}</span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Info cards grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
-        {/* Personal Information */}
-        <div className="detail-card">
-          <div className="detail-card-header" style={{ marginBottom: '0.75rem' }}>
-            <IconUser />
-            <div>
-              <div className="detail-card-title">Personal Information</div>
-            </div>
-          </div>
-          <div className="detail-grid" style={{ gap: '0.5rem' }}>
-            <div className="detail-item">
-              <span className="detail-label">Full Name</span>
-              <span className="detail-value">{[person.firstName, person.middleName, person.lastName].filter(Boolean).join(' ')}</span>
-            </div>
-            <div className="detail-item">
-              <span className="detail-label">Gender</span>
-              <span className="detail-value" style={{ textTransform: 'capitalize' }}>{person.gender?.toLowerCase()}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Contact */}
-        <div className="detail-card">
-          <div className="detail-card-header" style={{ marginBottom: '0.75rem' }}>
-            <IconEmail />
-            <div>
-              <div className="detail-card-title">Contact</div>
-            </div>
-          </div>
-          <div className="detail-grid" style={{ gap: '0.5rem' }}>
-            {person.emailAddress ? (
-              <div className="detail-item">
-                <span className="detail-label">Email</span>
-                <span className="detail-value">{person.emailAddress}</span>
-              </div>
-            ) : (
-              <div className="detail-item">
-                <span className="detail-label">Email</span>
-                <span className="detail-value muted">Not provided</span>
-              </div>
-            )}
-            {person.tel ? (
-              <div className="detail-item">
-                <span className="detail-label">Phone</span>
-                <span className="detail-value">{person.tel}</span>
-              </div>
-            ) : (
-              <div className="detail-item">
-                <span className="detail-label">Phone</span>
-                <span className="detail-value muted">Not provided</span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Church & Status */}
-        <div className="detail-card">
-          <div className="detail-card-header" style={{ marginBottom: '0.75rem' }}>
-            <IconChurch />
-            <div>
-              <div className="detail-card-title">Church & Status</div>
-            </div>
-          </div>
-          <div className="detail-grid" style={{ gap: '0.5rem' }}>
-            <div className="detail-item">
-              <span className="detail-label">Church</span>
-              <span className="detail-value">{church?.name || '—'}</span>
-            </div>
-            <div className="detail-item">
-              <span className="detail-label">Status</span>
-              <span className={`status-badge ${isBaptised ? 'status-active' : 'status-inactive'}`}>
-                {isBaptised ? 'Communicant Member' : 'Non Communicant Member'}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Baptism Details (if baptized) */}
-      {isBaptised && rec && (
         <div style={{
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          borderRadius: 'var(--radius-lg)',
           padding: '1.5rem',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
+          background: '#fff',
+          borderBottom: '1px solid var(--color-border)',
         }}>
-          <div className="detail-card-header" style={{ marginBottom: '1rem' }}>
-            <IconCross />
-            <div>
-              <div className="detail-card-title">Baptism Details</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <div style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              width: 52, height: 52, borderRadius: '50%',
+              background: 'linear-gradient(135deg, var(--color-primary), #5c0e0e)',
+              color: '#fff', fontSize: '1.25rem', fontWeight: 700,
+              flexShrink: 0,
+              boxShadow: '0 2px 6px rgba(139,26,26,0.2)',
+            }}>
+              {initials}
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h1 style={{
+                fontSize: '1.375rem', fontWeight: 700, margin: 0,
+                color: 'var(--color-text)', lineHeight: 1.25,
+              }}>
+                {fullName}
+              </h1>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.375rem', flexWrap: 'wrap' }}>
+                <StatusBadge active label="Member" />
+                {age !== null && (
+                  <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
+                    {age} years old
+                  </span>
+                )}
+                <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
+                  {person.gender}
+                </span>
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', flexShrink: 0 }}>
+              <button className="btn btn-outline btn-sm" onClick={openEdit}>
+                <IconEdit /> Edit
+              </button>
+              <button className="btn btn-outline btn-sm" style={{ color: 'var(--color-error)' }} onClick={() => setDeleteTarget(true)}>
+                <IconTrash /> Delete
+              </button>
             </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1.25rem' }}>
-            {rec.serialNumber != null && (
-              <div className="detail-item">
-                <span className="detail-label">Serial Number</span>
-                <span className="detail-value">{rec.serialNumber}</span>
+        </div>
+
+        {(contactEmail || contactPhone || churchName) && (
+          <div style={{
+            display: 'flex', gap: '1.5rem', flexWrap: 'wrap',
+            padding: '0.625rem 1.5rem',
+            background: 'var(--color-bg)',
+          }}>
+            {contactEmail && (
+              <a href={`mailto:${contactEmail}`} style={{
+                display: 'inline-flex', alignItems: 'center', gap: '0.375rem',
+                fontSize: '0.8125rem', color: 'var(--color-text-secondary)',
+                textDecoration: 'none',
+              }}>
+                <span style={{ color: 'var(--color-text-muted)', display: 'flex' }}><IconEmail /></span>
+                {contactEmail}
+              </a>
+            )}
+            {contactPhone && (
+              <a href={`tel:${contactPhone}`} style={{
+                display: 'inline-flex', alignItems: 'center', gap: '0.375rem',
+                fontSize: '0.8125rem', color: 'var(--color-text-secondary)',
+                textDecoration: 'none',
+              }}>
+                <span style={{ color: 'var(--color-text-muted)', display: 'flex' }}><IconPhone /></span>
+                {contactPhone}
+              </a>
+            )}
+            {churchName && (
+              <span style={{
+                display: 'inline-flex', alignItems: 'center', gap: '0.375rem',
+                fontSize: '0.8125rem', color: 'var(--color-text-secondary)',
+              }}>
+                <span style={{ color: 'var(--color-text-muted)', display: 'flex' }}><IconChurch /></span>
+                {churchId ? (
+                  <button
+                    style={{
+                      border: 'none', background: 'none', padding: 0,
+                      color: 'var(--color-primary)', fontWeight: 500,
+                      fontSize: 'inherit', cursor: 'pointer',
+                    }}
+                    onClick={() => navigate(`/churches/${churchId}`)}
+                  >
+                    {churchName}
+                  </button>
+                ) : churchName}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <Card icon={<IconUser />} title="Personal Information">
+            <Field label="First name" value={person.firstName} />
+            {person.middleName && <Field label="Middle name" value={person.middleName} />}
+            <Field label="Last name" value={person.lastName} />
+            <Divider />
+            <Field label="Gender" value={person.gender} />
+            {person.dateOfBirth && (
+              <Field label="Date of birth" value={`${formatDate(person.dateOfBirth)} \u00B7 ${age} years`} />
+            )}
+          </Card>
+
+          <Card icon={<IconMapPin />} title="Contact">
+            <Field label="Email" value={contactEmail || <Muted text="Not provided" />} />
+            <Field label="Phone" value={contactPhone || <Muted text="Not provided" />} />
+            <Field label="Address" value={person.address || <Muted text="Not recorded" />} />
+          </Card>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <Card icon={<IconChurch />} title="Church Affiliation">
+            {churchName ? (
+              <>
+                <Field
+                  label="Church"
+                  value={
+                    churchId ? (
+                      <button
+                        style={{
+                          border: 'none', background: 'none', padding: 0,
+                          color: 'var(--color-primary)', fontWeight: 600,
+                          fontSize: 'inherit', cursor: 'pointer',
+                          display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
+                        }}
+                        onClick={() => navigate(`/churches/${churchId}`)}
+                      >
+                        {churchName}
+                        <IconChevronRight />
+                      </button>
+                    ) : churchName
+                  }
+                />
+                {church?.address && <Field label="Church address" value={church.address} />}
+              </>
+            ) : (
+              <Field label="Church" value={<Muted text="Not assigned" />} />
+            )}
+            {person.position && <Field label="Position" value={person.position} />}
+          </Card>
+
+          <Card icon={<IconCross />} title="Baptism">
+            <Field
+              label="Status"
+              value={<StatusBadge active={baptised} label={baptised ? 'Communicant' : 'Non-communicant'} />}
+            />
+            {record && (
+              <>
+                <Divider />
+                {record.dateOfBaptism && (
+                  <Field label="Date of baptism" value={formatDate(record.dateOfBaptism)!} />
+                )}
+                {record.serialNumber && (
+                  <Field label="Serial number" value={`#${record.serialNumber}`} />
+                )}
+                {record.worshipCenter && (
+                  <Field label="Worship center" value={record.worshipCenter} />
+                )}
+                {record.baptizedBy && (
+                  <Field label="Baptised by" value={record.baptizedBy} />
+                )}
+                {record.bibleVerse && (
+                  <Field label="Bible verse" value={record.bibleVerse} />
+                )}
+                {record.remark && (
+                  <Field label="Remark" value={record.remark} />
+                )}
+              </>
+            )}
+            {!record && !baptised && (
+              <div style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)', fontStyle: 'italic', padding: '0.375rem 0' }}>
+                No baptism record available
               </div>
             )}
-            {rec.dateOfBaptism && (
-              <div className="detail-item">
-                <span className="detail-label">Date of Baptism</span>
-                <span className="detail-value">{new Date(rec.dateOfBaptism).toLocaleDateString()}</span>
+          </Card>
+        </div>
+      </div>
+
+      {showEdit && (
+        <div className="mf-overlay" onClick={() => setShowEdit(false)}>
+          <div className="mf-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="mf-header">
+              <div className="mf-header-icon"><IconUser /></div>
+              <div className="mf-header-text">
+                <h3 className="mf-header-title">Edit Member</h3>
+                <p className="mf-header-sub">Update personal information</p>
               </div>
-            )}
-            {rec.worshipCenter && (
-              <div className="detail-item">
-                <span className="detail-label">Worship Center</span>
-                <span className="detail-value">{rec.worshipCenter}</span>
+              <button className="mf-close" onClick={() => setShowEdit(false)}><IconClose /></button>
+            </div>
+            <form onSubmit={handleEdit}>
+              <div className="mf-body">
+                <div className="mf-section">
+                  <h4 className="mf-section-title"><IconUser /> Personal Information</h4>
+                  <div className="mf-grid">
+                    <div className="mf-field">
+                      <label className="mf-label">First Name <span className="required">*</span></label>
+                      <div style={{ position: 'relative' }}>
+                        <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none' }}><IconUser /></span>
+                        <input className="mf-input" style={{ paddingLeft: '2.25rem' }} value={editForm.firstName} onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })} required />
+                      </div>
+                    </div>
+                    <div className="mf-field">
+                      <label className="mf-label">Last Name <span className="required">*</span></label>
+                      <div style={{ position: 'relative' }}>
+                        <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none' }}><IconUser /></span>
+                        <input className="mf-input" style={{ paddingLeft: '2.25rem' }} value={editForm.lastName} onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })} required />
+                      </div>
+                    </div>
+                    <div className="mf-field">
+                      <label className="mf-label">Middle Name</label>
+                      <div style={{ position: 'relative' }}>
+                        <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none' }}><IconUser /></span>
+                        <input className="mf-input" style={{ paddingLeft: '2.25rem' }} value={editForm.middleName} onChange={(e) => setEditForm({ ...editForm, middleName: e.target.value })} />
+                      </div>
+                    </div>
+                    <div className="mf-field">
+                      <label className="mf-label">Gender</label>
+                      <div style={{ position: 'relative' }}>
+                        <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none' }}><IconUser /></span>
+                        <select className="mf-input" style={{ paddingLeft: '2.25rem' }} value={editForm.gender} onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}>
+                          <option value="Male">Male</option>
+                          <option value="Female">Female</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="mf-field">
+                      <label className="mf-label">Date of Birth</label>
+                      <div style={{ position: 'relative' }}>
+                        <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none' }}><IconCalendar /></span>
+                        <input className="mf-input" style={{ paddingLeft: '2.25rem' }} type="date" value={editForm.dateOfBirth} onChange={(e) => setEditForm({ ...editForm, dateOfBirth: e.target.value })} />
+                      </div>
+                    </div>
+                    <div className="mf-field full">
+                      <label className="mf-label">Address</label>
+                      <div style={{ position: 'relative' }}>
+                        <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none' }}><IconMapPin /></span>
+                        <input className="mf-input" style={{ paddingLeft: '2.25rem' }} value={editForm.address} onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="mf-section">
+                  <h4 className="mf-section-title"><IconEmail /> Contact</h4>
+                  <div className="mf-grid">
+                    <div className="mf-field">
+                      <label className="mf-label">Email</label>
+                      <div style={{ position: 'relative' }}>
+                        <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none' }}><IconEmail /></span>
+                        <input className="mf-input" style={{ paddingLeft: '2.25rem' }} type="email" value={editForm.emailAddress} onChange={(e) => setEditForm({ ...editForm, emailAddress: e.target.value })} />
+                      </div>
+                    </div>
+                    <div className="mf-field">
+                      <label className="mf-label">Phone</label>
+                      <div style={{ position: 'relative' }}>
+                        <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none' }}><IconPhone /></span>
+                        <input className="mf-input" style={{ paddingLeft: '2.25rem' }} type="tel" value={editForm.tel} onChange={(e) => setEditForm({ ...editForm, tel: e.target.value })} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="mf-section">
+                  <h4 className="mf-section-title"><IconCross /> Baptism</h4>
+                  <div className="mf-toggle-wrap">
+                    <label className="mf-toggle">
+                      <input type="checkbox" checked={editForm.isBaptised} onChange={(e) => setEditForm({ ...editForm, isBaptised: e.target.checked })} />
+                      <span className="mf-toggle-slider" />
+                    </label>
+                    <span className="mf-toggle-label">Baptised</span>
+                    <span className="mf-toggle-hint">{editForm.isBaptised ? 'Communicant Member' : 'Non-Communicant Member'}</span>
+                  </div>
+                </div>
               </div>
-            )}
-            {rec.bibleVerse && (
-              <div className="detail-item">
-                <span className="detail-label">Bible Verse</span>
-                <span className="detail-value">{rec.bibleVerse}</span>
+              <div className="mf-footer">
+                <button type="button" className="mf-btn mf-btn-cancel" onClick={() => setShowEdit(false)}><IconX /> Cancel</button>
+                <button type="submit" className="mf-btn mf-btn-save" disabled={updateMut.isPending}>
+                  {updateMut.isPending && <span className="mf-spinner" />}
+                  {updateMut.isPending ? 'Saving...' : <><IconCheck /> Save Changes</>}
+                </button>
               </div>
-            )}
-            {rec.baptizedBy && (
-              <div className="detail-item">
-                <span className="detail-label">Baptized By</span>
-                <span className="detail-value">{rec.baptizedBy}</span>
-              </div>
-            )}
-            {rec.address && (
-              <div className="detail-item">
-                <span className="detail-label">Address</span>
-                <span className="detail-value">{rec.address}</span>
-              </div>
-            )}
-            {rec.remark && (
-              <div className="detail-item" style={{ gridColumn: '1 / -1' }}>
-                <span className="detail-label">Remark</span>
-                <span className="detail-value">{rec.remark}</span>
-              </div>
-            )}
+            </form>
           </div>
         </div>
       )}
 
-      {/* Edit Form Dialog */}
-      {showEdit && renderEditForm()}
+      <ConfirmDialog
+        open={deleteTarget}
+        title="Delete this member?"
+        message="This action cannot be undone. The member will be permanently removed from the system."
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteTarget(false)}
+        danger
+        loading={deleteMut.isPending}
+      />
     </div>
   )
 }
