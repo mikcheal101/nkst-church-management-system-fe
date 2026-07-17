@@ -4,7 +4,7 @@
 // Members use the people-service endpoint.
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { peopleApi, pastorsApi, eldersApi, deaconsApi, pastorRolesApi, type Person } from '../services/api'
+import { peopleApi, pastorsApi, eldersApi, deaconsApi, pastorRolesApi, type Person, type PageResponse } from '../services/api'
 import { unwrap } from './useApi'
 
 export function usePastorRoles() {
@@ -18,7 +18,7 @@ export function usePastorRoles() {
   })
 }
 
-export function usePeopleList(params?: { churchId?: string; search?: string; position?: string; page?: number; size?: number; sort?: string }) {
+export function usePeopleList(params?: { churchId?: string; search?: string; position?: string; page?: number; size?: number; sort?: string; baptised?: string }) {
   return useQuery<PageResponse<Person>>({
     queryKey: ['people', params],
     queryFn: () => unwrap(peopleApi.list(params)),
@@ -85,7 +85,7 @@ export function usePastor(id: string | undefined) {
 export function useCreatePastor() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: Partial<Person> & { pastorRoleId?: number }) => unwrap(pastorsApi.create(data)),
+    mutationFn: (data: { memberId: number; pastorRoleId: number; churchId: number }) => unwrap(pastorsApi.create(data)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['pastors'] }),
   })
 }
@@ -93,7 +93,7 @@ export function useCreatePastor() {
 export function useUpdatePastor() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<Person> & { pastorRoleId?: number } }) => unwrap(pastorsApi.update(id, data)),
+    mutationFn: ({ id, data }: { id: string; data: { memberId: number; pastorRoleId: number; churchId: number } }) => unwrap(pastorsApi.update(id, data)),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['pastors'] }); qc.invalidateQueries({ queryKey: ['pastor'] }) },
   })
 }

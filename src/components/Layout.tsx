@@ -10,18 +10,26 @@ const languages = [
   { code: 'ha', label: 'Hausa' },
 ]
 
-const navItems: { to: string; icon: string; labelKey: string }[] = [
+interface NavItem {
+  to: string
+  icon: string
+  labelKey: string
+  permission?: string | string[]
+}
+
+const navItems: NavItem[] = [
   { to: '/dashboard', icon: '▦', labelKey: 'nav.dashboard' },
-  { to: '/churches', icon: '⛪', labelKey: 'nav.churches' },
-  { to: '/pastors', icon: '✝️', labelKey: 'nav.pastors' },
-  { to: '/elders', icon: '👴', labelKey: 'nav.elders' },
-  { to: '/deacons', icon: '🤝', labelKey: 'nav.deacons' },
-  { to: '/members', icon: '👥', labelKey: 'nav.members' },
-  { to: '/projects', icon: '📋', labelKey: 'nav.projects' },
-  { to: '/contributions', icon: '💰', labelKey: 'nav.contributions' },
-  { to: '/announcements', icon: '📢', labelKey: 'nav.announcements' },
-  { to: '/notifications', icon: '🔔', labelKey: 'nav.notifications' },
-  { to: '/settings', icon: '⚙', labelKey: 'nav.settings' },
+  { to: '/churches', icon: '⛪', labelKey: 'nav.churches', permission: 'can_read_church' },
+  { to: '/pastors', icon: '✝️', labelKey: 'nav.pastors', permission: 'can_read_pastor' },
+  { to: '/elders', icon: '👴', labelKey: 'nav.elders', permission: 'can_read_elders' },
+  { to: '/deacons', icon: '🤝', labelKey: 'nav.deacons', permission: 'can_read_deacons' },
+  { to: '/members', icon: '👥', labelKey: 'nav.members', permission: 'can_read_members' },
+  { to: '/admins', icon: '🛡️', labelKey: 'nav.admins', permission: ['can_update_church', 'can_update_member'] },
+  { to: '/projects', icon: '📋', labelKey: 'nav.projects', permission: 'can_read_projects' },
+  { to: '/contributions', icon: '💰', labelKey: 'nav.contributions', permission: 'can_read_contribution' },
+  { to: '/announcements', icon: '📢', labelKey: 'nav.announcements', permission: 'can_read_announcement' },
+  { to: '/notifications', icon: '🔔', labelKey: 'nav.notifications', permission: 'can_read_notification' },
+  { to: '/settings', icon: '⚙', labelKey: 'nav.settings', permission: 'can_read_settings' },
 ]
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -49,7 +57,13 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
         <nav className="sidebar-nav">
           <div className="sidebar-section">{t('nav.dashboard')}</div>
-          {navItems.map((item) => (
+          {navItems
+            .filter((item) => {
+              if (!item.permission) return true
+              const perms = Array.isArray(item.permission) ? item.permission : [item.permission]
+              return perms.every((p) => user?.permissions?.includes(p))
+            })
+            .map((item) => (
             <NavLink
               key={item.to}
               to={item.to}

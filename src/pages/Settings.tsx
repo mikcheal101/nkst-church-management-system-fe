@@ -1,32 +1,87 @@
-import { useState, type FormEvent } from 'react'
+import { useState, useMemo, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { showSuccessToast, showErrorToast } from '../shared/utils/swal'
 import { useAuth } from '../context/AuthContext'
-import { useRolesList, useCreateRole, useUpdateRole, useDeleteRole } from '../hooks/useRoles'
+import { useRolesList, useUpdateRole, useDeleteRole } from '../hooks/useRoles'
 import { useUsers, useRegister, useAssignRole } from '../hooks/useAuth'
 import { useConfig, useUpdateConfig } from '../hooks/useConfig'
 import type { SystemConfig } from '../services/api'
 
-const allPermissions = [
-  'members.view', 'members.create', 'members.edit', 'members.delete',
-  'contributions.view', 'contributions.create', 'contributions.edit', 'contributions.delete',
-  'announcements.view', 'announcements.create', 'announcements.edit', 'announcements.delete',
-  'settings.view', 'settings.edit', 'settings:admin',
-  'users.view', 'users.create', 'users.edit', 'users.delete',
-  'roles.view', 'roles.create', 'roles.edit', 'roles.delete',
-  'notifications.view', 'notifications.send',
-  'people:read', 'people:write',
-  'church:read', 'church:write',
-  'contribution:read', 'contribution:write',
-  'announcement:read', 'announcement:write',
-]
+function toPermNames(perms: unknown): string[] {
+  if (!Array.isArray(perms)) return []
+  return perms.map((p: any) => (typeof p === 'string' ? p : p?.name)).filter(Boolean)
+}
+
+function permAction(name: string): string {
+  return name.replace(/^CAN_/, '').split('_')[0]?.toLowerCase() || ''
+}
+
+const permActionColor: Record<string, string> = {
+  create: 'var(--color-success)',
+  read: 'var(--color-primary)',
+  view: 'var(--color-accent)',
+  update: '#2563eb',
+  delete: 'var(--color-error)',
+}
+
+const permissionGroups: Record<string, string[]> = {
+  Members: ['CAN_CREATE_MEMBERS', 'CAN_READ_MEMBERS', 'CAN_VIEW_MEMBERS', 'CAN_UPDATE_MEMBERS', 'CAN_DELETE_MEMBERS'],
+  Pastors: ['CAN_CREATE_PASTORS', 'CAN_READ_PASTORS', 'CAN_VIEW_PASTORS', 'CAN_UPDATE_PASTORS', 'CAN_DELETE_PASTORS'],
+  Elders: ['CAN_CREATE_ELDERS', 'CAN_READ_ELDERS', 'CAN_VIEW_ELDERS', 'CAN_UPDATE_ELDERS', 'CAN_DELETE_ELDERS'],
+  Deacons: ['CAN_CREATE_DEACONS', 'CAN_READ_DEACONS', 'CAN_VIEW_DEACONS', 'CAN_UPDATE_DEACONS', 'CAN_DELETE_DEACONS'],
+  Churches: ['CAN_CREATE_CHURCH', 'CAN_READ_CHURCH', 'CAN_VIEW_CHURCH', 'CAN_UPDATE_CHURCH', 'CAN_DELETE_CHURCH'],
+  Settings: ['CAN_CREATE_SETTINGS', 'CAN_READ_SETTINGS', 'CAN_VIEW_SETTINGS', 'CAN_UPDATE_SETTINGS', 'CAN_DELETE_SETTINGS'],
+  Roles: ['CAN_CREATE_ROLES', 'CAN_READ_ROLES', 'CAN_VIEW_ROLES', 'CAN_UPDATE_ROLES', 'CAN_DELETE_ROLES'],
+  Permissions: ['CAN_CREATE_PERMISSIONS', 'CAN_READ_PERMISSIONS', 'CAN_VIEW_PERMISSIONS', 'CAN_UPDATE_PERMISSIONS', 'CAN_DELETE_PERMISSIONS'],
+}
+
+function PermissionToggles({ selected, onToggle }: { selected: string[]; onToggle: (perm: string) => void }) {
+  const actions = ['create', 'read', 'view', 'update', 'delete']
+  return (
+    <div className="perm-table-wrap">
+      <table className="perm-table">
+        <thead>
+          <tr>
+            <th className="perm-th-resource">Permission</th>
+            {actions.map((a) => (
+              <th key={a} className="perm-th-action" style={{ color: permActionColor[a] }}>{a.charAt(0).toUpperCase() + a.slice(1)}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(permissionGroups).map(([category, perms]) => (
+            <tr key={category}>
+              <td className="perm-td-resource">{category}</td>
+              {perms.map((perm) => {
+                const action = permAction(perm)
+                return (
+                  <td key={perm} className="perm-td-check">
+                    <label className="perm-cell-toggle" data-checked={selected.includes(perm)} style={{ '--toggle-color': permActionColor[action] } as React.CSSProperties}>
+                      <input type="checkbox" checked={selected.includes(perm)} onChange={() => onToggle(perm)} />
+                      <span className="perm-cell-track" />
+                    </label>
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
 
 export default function Settings() {
   const { t } = useTranslation()
+  const { user } = useAuth()
   const [activeTab, setActiveTab] = useState<'roles' | 'users' | 'config'>('roles')
 
+  const allPerms = (user?.permissions ?? []).map((p) => String(p).toLowerCase())
+  const canManageUsers = allPerms.some((p) => p.includes('_users'))
+  const canManageConfig = allPerms.some((p) => p.includes('_config'))
+
   return (
-    <div className="page">
+    <div className="page page-settings">
       <div className="page-header">
         <div>
           <h2 className="page-title">{t('settings.title')}</h2>
@@ -34,66 +89,86 @@ export default function Settings() {
         </div>
       </div>
 
-      <div className="tabs">
-        <button className={`tab ${activeTab === 'roles' ? 'active' : ''}`} onClick={() => setActiveTab('roles')}>{t('settings.roles')}</button>
-        <button className={`tab ${activeTab === 'users' ? 'active' : ''}`} onClick={() => setActiveTab('users')}>{t('settings.manageUsers')}</button>
-        <button className={`tab ${activeTab === 'config' ? 'active' : ''}`} onClick={() => setActiveTab('config')}>{t('settings.systemConfig')}</button>
+      <div className="settings-tabs">
+        <button className={`settings-tab ${activeTab === 'roles' ? 'is-active' : ''}`} onClick={() => setActiveTab('roles')}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          {t('settings.roles')}
+        </button>
+        {canManageUsers && (
+          <button className={`settings-tab ${activeTab === 'users' ? 'is-active' : ''}`} onClick={() => setActiveTab('users')}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            {t('settings.manageUsers')}
+          </button>
+        )}
+        {canManageConfig && (
+          <button className={`settings-tab ${activeTab === 'config' ? 'is-active' : ''}`} onClick={() => setActiveTab('config')}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            {t('settings.systemConfig')}
+          </button>
+        )}
       </div>
 
       <div className="tab-content">
         {activeTab === 'roles' && <RolesPanel />}
-        {activeTab === 'users' && <UsersPanel />}
-        {activeTab === 'config' && <ConfigPanel />}
+        {activeTab === 'users' && canManageUsers && <UsersPanel />}
+        {activeTab === 'config' && canManageConfig && <ConfigPanel />}
       </div>
     </div>
   )
 }
 
+/* ─── Roles Panel ─── */
+
 function RolesPanel() {
   const { t } = useTranslation()
-  const { data: roles = [], isLoading, error: queryError } = useRolesList()
-  const createMut = useCreateRole()
+  const { user } = useAuth()
+  const { data: rawRoles = [], isLoading, error: queryError } = useRolesList()
   const updateMut = useUpdateRole()
   const deleteMut = useDeleteRole()
-  const [showDialog, setShowDialog] = useState(false)
-  const [editingRole, setEditingRole] = useState<any | null>(null)
+
+  const allPerms = (user?.permissions ?? []).map((p) => String(p).toLowerCase())
+  const canReadRoles = allPerms.includes('can_read_roles')
+  const canUpdateRoles = allPerms.includes('can_update_roles')
+  const canDeleteRoles = allPerms.includes('can_delete_roles')
+
+  const roles = useMemo(
+    () => rawRoles.map((r: any) => ({ ...r, permissions: toPermNames(r.permissions) })),
+    [rawRoles],
+  )
+
+  const [editingRoleId, setEditingRoleId] = useState<number | null>(null)
   const [roleName, setRoleName] = useState('')
   const [roleDesc, setRoleDesc] = useState('')
   const [selectedPerms, setSelectedPerms] = useState<string[]>([])
+
+  const editingRole = useMemo(
+    () => roles.find((r: any) => r.id === editingRoleId) || null,
+    [roles, editingRoleId],
+  )
 
   function togglePerm(perm: string) {
     setSelectedPerms((prev) => prev.includes(perm) ? prev.filter((p) => p !== perm) : [...prev, perm])
   }
 
-  function openAdd() {
-    setEditingRole(null)
-    setRoleName('')
-    setRoleDesc('')
-    setSelectedPerms([])
-    setShowDialog(true)
-  }
-
   function openEdit(role: any) {
-    setEditingRole(role)
+    setEditingRoleId(role.id)
     setRoleName(role.name)
     setRoleDesc(role.description || '')
-    setSelectedPerms(role.permissions)
-    setShowDialog(true)
+    setSelectedPerms(toPermNames(role.permissions))
+  }
+
+  function closeEdit() {
+    setEditingRoleId(null)
   }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!roleName.trim()) return
+    if (!roleName.trim() || !editingRoleId) return
     const payload = { name: roleName.trim(), description: roleDesc.trim(), permissions: selectedPerms }
     try {
-      if (editingRole && editingRole.id) {
-        await updateMut.mutateAsync({ id: editingRole.id, data: payload })
-        showSuccessToast('Role updated')
-      } else {
-        await createMut.mutateAsync(payload as any)
-        showSuccessToast('Role created')
-      }
-      setShowDialog(false)
+      await updateMut.mutateAsync({ id: String(editingRoleId), data: payload })
+      showSuccessToast('Role updated')
+      closeEdit()
     } catch (err) {
       showErrorToast(err instanceof Error ? err.message : 'Operation failed')
     }
@@ -112,84 +187,146 @@ function RolesPanel() {
 
   if (isLoading) return <div className="table-loading">{t('common.loading')}</div>
 
-  return (
-    <div>
-      <div className="section-header">
-        <p className="section-desc">{t('settings.permissions')}</p>
-        <button className="btn btn-primary btn-sm" onClick={openAdd}>{t('settings.addRole')}</button>
+  if (!canReadRoles) {
+    return (
+      <div className="settings-panel">
+        <div className="empty-state" style={{ padding: '3rem 0' }}>
+          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>You don't have permission to view roles.</p>
+        </div>
       </div>
+    )
+  }
 
+  if (editingRole) {
+    return (
+      <div className="settings-panel">
+        <div className="settings-panel-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <button className="btn-icon" onClick={closeEdit} title="Back">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            </button>
+            <div>
+              <h3 style={{ fontSize: '1.0625rem', fontWeight: 600, letterSpacing: '-0.01em', margin: 0 }}>{editingRole.name.replace(/_/g, ' ')}</h3>
+              <p className="settings-panel-desc" style={{ margin: 0 }}>Edit role permissions</p>
+            </div>
+          </div>
+          <button className="btn btn-sm btn-outline" onClick={closeEdit}>Cancel</button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="settings-edit-form">
+          <div className="settings-edit-section">
+            <div className="settings-edit-section-title">Details</div>
+            <div className="settings-edit-fields">
+              <div className="form-group">
+                <label>Role Name <span className="required">*</span></label>
+                <input value={roleName} disabled />
+              </div>
+              <div className="form-group">
+                <label>Description</label>
+                <textarea value={roleDesc} disabled rows={2} placeholder="Optional description" />
+              </div>
+            </div>
+          </div>
+
+          <div className="settings-edit-section">
+            <div className="settings-edit-section-title">Permissions</div>
+            <div className="perm-scroll" style={{ maxHeight: '420px' }}>
+              <PermissionToggles selected={selectedPerms} onToggle={togglePerm} />
+            </div>
+          </div>
+
+          <div className="settings-edit-bar">
+            <button type="submit" className="btn btn-primary" disabled={updateMut.isPending || !canUpdateRoles} title={!canUpdateRoles ? 'No permission to update roles' : ''}>
+              {updateMut.isPending ? 'Saving…' : 'Save Changes'}
+            </button>
+            <button type="button" className="btn btn-outline" onClick={closeEdit}>Cancel</button>
+          </div>
+        </form>
+      </div>
+    )
+  }
+
+  return (
+    <div className="settings-panel">
       {queryError && <div className="alert alert-error" style={{ marginBottom: '1rem' }}>{queryError instanceof Error ? queryError.message : 'Error loading roles'}</div>}
 
       {roles.length === 0 && <div className="empty-state">{t('common.noData')}</div>}
 
-      <div className="role-list">
+      <div className="settings-cards">
         {roles.map((role: any) => (
-          <div key={role.id || role.name} className="role-card">
-            <div className="role-card-header">
+          <div key={role.id || role.name} className="settings-card">
+            <div className="settings-card-head">
               <div>
-                <h4>{role.name}</h4>
-                {role.description && <p style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)', marginTop: '0.25rem', marginBottom: 0 }}>{role.description}</p>}
+                <h4 className="settings-card-name">{role.name.replace(/_/g, ' ')}</h4>
+                {role.description && <p className="settings-card-desc">{role.description}</p>}
               </div>
-              <div className="table-actions">
-                <button className="btn btn-sm btn-outline" onClick={() => openEdit(role)}>{t('common.edit')}</button>
-                <button className="btn btn-sm btn-outline" onClick={() => handleDelete(role)} style={{ color: 'var(--color-error)', borderColor: 'var(--color-error)' }}>{t('common.delete')}</button>
+              <div className="settings-card-actions">
+                {canUpdateRoles && (
+                  <button className="btn-icon" onClick={() => openEdit(role)} title="Edit">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                  </button>
+                )}
+                {canDeleteRoles && (
+                  <button className="btn-icon btn-icon-danger" onClick={() => handleDelete(role)} title="Delete">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  </button>
+                )}
+                {!canUpdateRoles && !canDeleteRoles && (
+                  <span className="settings-card-locked" title="No edit permissions">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </span>
+                )}
               </div>
             </div>
-            <div className="permission-tags">
-              {role.permissions.map((p: string) => <span key={p} className="permission-tag">{p}</span>)}
-            </div>
+            {(() => {
+              const grouped: Record<string, string[]> = {}
+              for (const p of role.permissions ?? []) {
+                const name = typeof p === 'string' ? p : p?.name
+                if (!name) continue
+                const action = permAction(name)
+                if (!grouped[action]) grouped[action] = []
+                const resource = name.replace(/^CAN_\w+_/, '').replace(/_/g, ' ')
+                grouped[action].push(resource)
+              }
+              const order = ['create', 'read', 'view', 'update', 'delete']
+              return (
+                <div className="role-perm-grid">
+                  {order.map((action) => {
+                    const resources = grouped[action]
+                    if (!resources?.length) return null
+                    return (
+                      <div key={action} className="role-perm-col">
+                        <div className="role-perm-col-head" style={{ color: permActionColor[action] || 'var(--color-text-secondary)' }}>
+                          {action.charAt(0).toUpperCase() + action.slice(1)}
+                        </div>
+                        <div className="role-perm-col-body">
+                          {resources.map((r) => <span key={r} className="role-perm-item">{r}</span>)}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })()}
           </div>
         ))}
       </div>
-
-      {showDialog && (
-        <div className="dialog-overlay" onClick={() => setShowDialog(false)}>
-          <div className="dialog dialog-lg" onClick={(e) => e.stopPropagation()}>
-            <h3>{editingRole ? t('settings.editRole') : t('settings.addRole')}</h3>
-            <form onSubmit={handleSubmit} className="dialog-form">
-              <div className="form-group">
-                <label>{t('settings.roleName')} <span className="required">*</span></label>
-                <input value={roleName} onChange={(e) => setRoleName(e.target.value)} placeholder="e.g. Youth Admin" />
-              </div>
-              <div className="form-group">
-                <label>{t('settings.roleDescription')}</label>
-                <input value={roleDesc} onChange={(e) => setRoleDesc(e.target.value)} placeholder="Optional description" />
-              </div>
-              <div className="form-group">
-                <label>{t('settings.permissions')}</label>
-                <div className="permission-grid">
-                  {allPermissions.map((perm) => (
-                    <label key={perm} className="permission-checkbox">
-                      <input type="checkbox" checked={selectedPerms.includes(perm)} onChange={() => togglePerm(perm)} />
-                      <span>{perm}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-              <div className="dialog-actions">
-                <button type="button" className="btn btn-outline" onClick={() => setShowDialog(false)}>{t('common.cancel')}</button>
-                <button type="submit" className="btn btn-primary" disabled={createMut.isPending || updateMut.isPending}>
-                  {createMut.isPending || updateMut.isPending ? t('common.saving') : t('common.save')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
 
 const roleLabels: Record<string, string> = {
-  SYSTEM_ADMIN: 'System Admin',
-  CHURCH_SUPER_ADMIN: 'Super Admin',
+  SUPER_ADMIN: 'Super Admin',
   CHURCH_ADMIN: 'Church Admin',
   PASTOR: 'Pastor',
-  FINANCE_ADMIN: 'Finance Admin',
-  COMMS_ADMIN: 'Comms Admin',
-  MEMBER: 'Member',
+  ELDER: 'Elder',
+  DEACON: 'Deacon',
+  TREASURER: 'Treasurer',
+  MEMBER_BAPTISED: 'Member (Baptised)',
+  MEMBER_UNBAPTISED: 'Member (Unbaptised)',
 }
+
+/* ─── Users Panel ─── */
 
 function UsersPanel() {
   const { t } = useTranslation()
@@ -211,7 +348,7 @@ function UsersPanel() {
   function openEditPermissions(u: any) {
     setEditingUser(u)
     setEditRoles([...u.roles])
-    setEditPerms([...u.permissions])
+    setEditPerms(toPermNames(u.permissions))
   }
 
   function toggleEditPerm(perm: string) {
@@ -261,39 +398,46 @@ function UsersPanel() {
   if (isLoading) return <div className="table-loading">{t('common.loading')}</div>
 
   return (
-    <div>
-      <div className="section-header">
-        <p className="section-desc">{t('churchUsers.title')}{churchId ? ` — ${churchId}` : ''}</p>
+    <div className="settings-panel">
+      <div className="settings-panel-header">
+        <p className="settings-panel-desc">{t('churchUsers.title')}{churchId ? ` — ${churchId}` : ''}</p>
         <button className="btn btn-primary btn-sm" onClick={() => setShowAdd(true)}>{t('settings.addUser')}</button>
       </div>
 
       {queryError && <div className="alert alert-error" style={{ marginBottom: '1rem' }}>{queryError instanceof Error ? queryError.message : 'Error loading users'}</div>}
 
-      <table className="data-table">
-        <thead>
-          <tr>
-            <th>{t('auth.username')}</th>
-            <th>{t('churchUsers.roleLabel')}</th>
-            <th>{t('common.status')}</th>
-            <th>{t('common.actions')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {churchUsers.length === 0 && (
-            <tr><td colSpan={4} className="text-center">{t('churchUsers.noUsers')}</td></tr>
-          )}
-          {churchUsers.map((u: any) => (
-            <tr key={u.id}>
-              <td>{u.username}</td>
-              <td>{u.roles.map((r: string) => roleLabels[r] || r).join(', ')}</td>
-              <td><span className={`badge ${u.status === 'active' ? 'badge-success' : 'badge-secondary'}`}>{t(`common.${u.status}`)}</span></td>
-              <td className="table-actions">
-                <button className="btn btn-sm btn-outline" onClick={() => openEditPermissions(u)}>{t('churchUsers.editPermissions')}</button>
-              </td>
+      <div className="settings-table-wrap">
+        <table className="settings-table">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Roles</th>
+              <th>Status</th>
+              <th className="settings-th-actions">Actions</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {churchUsers.length === 0 && (
+              <tr><td colSpan={4} className="text-center" style={{ padding: '2rem', color: 'var(--color-text-muted)' }}>{t('churchUsers.noUsers')}</td></tr>
+            )}
+            {churchUsers.map((u: any) => (
+              <tr key={u.id}>
+                <td>
+                  <div className="settings-user-cell">
+                    <span className="settings-user-avatar">{u.username?.charAt(0).toUpperCase()}</span>
+                    <span>{u.username}</span>
+                  </div>
+                </td>
+                <td>{u.roles.map((r: string) => roleLabels[r] || r).join(', ')}</td>
+                <td><span className={`settings-status ${u.status === 'active' ? 'is-active' : 'is-inactive'}`}>{t(`common.${u.status}`)}</span></td>
+                <td className="settings-td-actions">
+                  <button className="btn btn-sm btn-outline" onClick={() => openEditPermissions(u)}>Edit Permissions</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {editingUser && (
         <div className="dialog-overlay" onClick={() => setEditingUser(null)}>
@@ -301,31 +445,27 @@ function UsersPanel() {
             <h3>{t('churchUsers.editUserPermissions', { username: editingUser.username })}</h3>
             <div className="dialog-form">
               <div className="form-group">
-                <label>{t('churchUsers.roleLabel')}</label>
-                <div className="permission-grid" style={{ maxHeight: 150 }}>
+                <label>Roles</label>
+                <div className="perm-section-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))' }}>
                   {Object.entries(roleLabels).map(([key, label]) => (
-                    <label key={key} className="permission-checkbox">
+                    <label key={key} className="perm-toggle">
                       <input type="checkbox" checked={editRoles.includes(key)} onChange={() => toggleEditRole(key)} />
-                      <span>{label}</span>
+                      <span className="perm-toggle-track" />
+                      <span className="perm-toggle-label">{label}</span>
                     </label>
                   ))}
                 </div>
               </div>
               <div className="form-group">
-                <label>{t('settings.permissions')}</label>
-                <div className="permission-grid">
-                  {allPermissions.map((perm) => (
-                    <label key={perm} className="permission-checkbox">
-                      <input type="checkbox" checked={editPerms.includes(perm)} onChange={() => toggleEditPerm(perm)} />
-                      <span>{perm}</span>
-                    </label>
-                  ))}
+                <label>Permissions</label>
+                <div className="perm-scroll">
+                  <PermissionToggles selected={editPerms} onToggle={toggleEditPerm} />
                 </div>
               </div>
               <div className="dialog-actions">
-                <button type="button" className="btn btn-outline" onClick={() => setEditingUser(null)}>{t('common.cancel')}</button>
+                <button type="button" className="btn btn-outline" onClick={() => setEditingUser(null)}>Cancel</button>
                 <button type="button" className="btn btn-primary" onClick={savePermissions} disabled={assignRoleMut.isPending}>
-                  {assignRoleMut.isPending ? t('common.saving') : t('common.save')}
+                  {assignRoleMut.isPending ? 'Saving…' : 'Save'}
                 </button>
               </div>
             </div>
@@ -351,15 +491,15 @@ function UsersPanel() {
                 <input value={newPhone} onChange={(e) => setNewPhone(e.target.value)} />
               </div>
               <div className="form-group">
-                <label>{t('churchUsers.roleLabel')}</label>
+                <label>Role</label>
                 <select value={newRoles[0]} onChange={(e) => setNewRoles([e.target.value])}>
                   {Object.entries(roleLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                 </select>
               </div>
               <div className="dialog-actions">
-                <button type="button" className="btn btn-outline" onClick={() => setShowAdd(false)}>{t('common.cancel')}</button>
+                <button type="button" className="btn btn-outline" onClick={() => setShowAdd(false)}>Cancel</button>
                 <button type="submit" className="btn btn-primary" disabled={registerMut.isPending}>
-                  {registerMut.isPending ? t('common.saving') : t('common.save')}
+                  {registerMut.isPending ? 'Saving…' : 'Save'}
                 </button>
               </div>
             </form>
@@ -369,6 +509,8 @@ function UsersPanel() {
     </div>
   )
 }
+
+/* ─── Config Panel ─── */
 
 function ConfigPanel() {
   const { t } = useTranslation()
@@ -394,26 +536,29 @@ function ConfigPanel() {
   if (isLoading) return <div className="table-loading">{t('common.loading')}</div>
 
   return (
-    <div>
-      <form onSubmit={handleSubmit} className="config-form">
+    <div className="settings-panel">
+      <form onSubmit={handleSubmit} className="settings-config-form">
         <div className="form-group">
-          <label>{t('settings.churchName')}</label>
+          <label>Church Name</label>
           <input value={form.churchName} onChange={(e) => { setForm({ ...form, churchName: e.target.value }); setDirty(true) }} />
         </div>
         <div className="form-group">
-          <label>{t('settings.churchAddress')}</label>
+          <label>Church Address</label>
           <textarea value={form.churchAddress} onChange={(e) => { setForm({ ...form, churchAddress: e.target.value }); setDirty(true) }} rows={3} />
         </div>
         <div className="form-group">
-          <label>{t('settings.defaultCurrency')}</label>
+          <label>Default Currency</label>
           <select value={form.defaultCurrency} onChange={(e) => { setForm({ ...form, defaultCurrency: e.target.value }); setDirty(true) }}>
-            <option value="NGN">NGN</option>
-            <option value="USD">USD</option>
+            <option value="NGN">NGN — Nigerian Naira</option>
+            <option value="USD">USD — US Dollar</option>
           </select>
         </div>
-        <button type="submit" className="btn btn-primary" disabled={updateMut.isPending || !dirty}>
-          {updateMut.isPending ? t('common.saving') : t('settings.saveConfig')}
-        </button>
+        <div className="settings-config-bar">
+          <button type="submit" className="btn btn-primary" disabled={updateMut.isPending || !dirty}>
+            {updateMut.isPending ? 'Saving…' : 'Save Changes'}
+          </button>
+          {!dirty && <span className="settings-config-hint">No changes to save</span>}
+        </div>
       </form>
     </div>
   )

@@ -4,6 +4,8 @@
 // The `request` helper adds auth headers, handles token refresh,
 // and returns { data, error } for every call.
 
+import toast from 'react-hot-toast'
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
 const AUTH_API_BASE = import.meta.env.VITE_AUTH_API_URL || API_BASE
 const CHURCH_API_BASE = import.meta.env.VITE_CHURCH_API_URL || API_BASE
@@ -86,12 +88,21 @@ async function request<T>(
             const data = await retryRes.json()
             return { data }
           }
+          if (retryRes.status === 401) {
+            return { error: "You don't have permission to perform this action." }
+          }
           return { error: 'Request failed after token refresh' }
         }
 
         localStorage.removeItem('accessToken')
         localStorage.removeItem('refreshToken')
-        window.location.href = '/login'
+        const hadToken = !!token
+        if (hadToken) {
+          toast.error('Session expired. Please login again.')
+          setTimeout(() => { window.location.href = '/dashboard' }, 100)
+        } else {
+          window.location.href = '/login'
+        }
         return { error: 'Session expired. Please login again.' }
       }
 
@@ -104,6 +115,9 @@ async function request<T>(
         if (retryRes.ok) {
           const data = await retryRes.json()
           return { data } as ApiResponse<T>
+        }
+        if (retryRes.status === 401) {
+          return { error: "You don't have permission to perform this action." } as ApiResponse<T>
         }
         return { error: 'Request failed after token refresh' } as ApiResponse<T>
       })
@@ -431,7 +445,7 @@ export interface Person {
 }
 
 export const peopleApi = {
-  list(params?: { churchId?: string; search?: string; position?: string; page?: number; size?: number; sort?: string }) {
+  list(params?: { churchId?: string; search?: string; position?: string; page?: number; size?: number; sort?: string; baptised?: string }) {
     const qs = new URLSearchParams()
     if (params?.churchId) {
       return request<PageResponse<Person>>(`/api/v1/members/church-members/${params.churchId}`, {}, PEOPLE_API_BASE)
@@ -441,6 +455,7 @@ export const peopleApi = {
     if (params?.search) qs.set('search', params.search)
     if (params?.position) qs.set('position', params.position)
     if (params?.sort) qs.set('sort', params.sort)
+    if (params?.baptised) qs.set('baptised', params.baptised)
     const query = qs.toString() ? `?${qs.toString()}` : ''
     return request<PageResponse<Person>>(`/api/v1/members${query}`, {}, PEOPLE_API_BASE)
   },
@@ -569,13 +584,17 @@ function toPersonRequest(data: Partial<Person> & { pastorRoleId?: number }): Rec
   }
 }
 
+function toPastorRequest(data: { memberId: number; pastorRoleId: number; churchId: number }): Record<string, unknown> {
+  return { memberId: data.memberId, pastorRoleId: data.pastorRoleId, churchId: data.churchId }
+}
+
 // ─── Pastors ───
 
 export const pastorsApi = {
   async list(page = 0, size = 100) { const res = await request<SpringPage<PastorResponse>>(`/api/v1/pastors?page=${page}&size=${size}`, {}, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: (res.data?.content || []).map(mapPastorToPerson) } },
   async get(id: string) { const res = await request<PastorResponse>(`/api/v1/pastors/${id}`, {}, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: res.data ? mapPastorToPerson(res.data) : undefined } },
-  async create(data: Partial<Person> & { pastorRoleId?: number }) { const body = JSON.stringify(toPersonRequest(data)); const res = await request<PastorResponse>('/api/v1/pastors', { method: 'POST', body }, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: res.data ? mapPastorToPerson(res.data) : undefined } },
-  async update(id: string, data: Partial<Person> & { pastorRoleId?: number }) { const body = JSON.stringify(toPersonRequest(data)); const res = await request<PastorResponse>(`/api/v1/pastors/${id}`, { method: 'PUT', body }, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: res.data ? mapPastorToPerson(res.data) : undefined } },
+  async create(data: { memberId: number; pastorRoleId: number; churchId: number }) { const body = JSON.stringify(toPastorRequest(data)); const res = await request<PastorResponse>('/api/v1/pastors', { method: 'POST', body }, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: res.data ? mapPastorToPerson(res.data) : undefined } },
+  async update(id: string, data: { memberId: number; pastorRoleId: number; churchId: number }) { const body = JSON.stringify(toPastorRequest(data)); const res = await request<PastorResponse>(`/api/v1/pastors/${id}`, { method: 'PUT', body }, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: res.data ? mapPastorToPerson(res.data) : undefined } },
   async delete(id: string) { return request(`/api/v1/pastors/${id}`, { method: 'DELETE' }, CHURCH_API_BASE) },
 }
 

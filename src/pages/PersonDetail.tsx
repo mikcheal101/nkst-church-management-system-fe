@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
 import { usePerson, useUpdatePerson, useDeletePerson } from '../hooks/usePeople'
+import { useAllChurches } from '../hooks/useChurches'
+import type { Person } from '../services/api'
 import ConfirmDialog from '../shared/components/ConfirmDialog'
 
 const IconArrowLeft = () => (
@@ -150,12 +152,17 @@ export default function PersonDetail() {
   const updateMut = useUpdatePerson()
   const deleteMut = useDeletePerson()
 
+  const { data: churchesData } = useAllChurches()
+  const churches = churchesData?.content ?? []
+
   const [deleteTarget, setDeleteTarget] = useState(false)
   const [showEdit, setShowEdit] = useState(false)
   const [editForm, setEditForm] = useState({
     firstName: '', lastName: '', middleName: '', gender: 'Male',
     emailAddress: '', tel: '', dateOfBirth: '', address: '',
-    isBaptised: false,
+    isBaptised: false, churchId: '',
+    serialNumber: '', dateOfBaptism: '', worshipCenter: '',
+    bibleVerse: '', baptisedBy: '', remark: '',
   })
 
   if (isLoading) {
@@ -214,6 +221,7 @@ export default function PersonDetail() {
 
   function openEdit() {
     if (!person) return
+    const rec = person.baptismRecord
     setEditForm({
       firstName: person.firstName,
       lastName: person.lastName,
@@ -224,6 +232,13 @@ export default function PersonDetail() {
       dateOfBirth: person.dateOfBirth || '',
       address: person.address || '',
       isBaptised: person.baptised ?? person.isBaptised ?? person.isBaptized ?? person.isCommunicant ?? false,
+      churchId: person.churchId ? String(person.churchId) : '',
+      serialNumber: rec?.serialNumber ? String(rec.serialNumber) : '',
+      dateOfBaptism: rec?.dateOfBaptism || '',
+      worshipCenter: rec?.worshipCenter || '',
+      bibleVerse: rec?.bibleVerse || '',
+      baptisedBy: rec?.baptizedBy || '',
+      remark: rec?.remark || '',
     })
     setShowEdit(true)
   }
@@ -231,8 +246,25 @@ export default function PersonDetail() {
   async function handleEdit(e: React.FormEvent) {
     e.preventDefault()
     if (!person) return
+    if (!editForm.tel.trim()) { toast.error('Phone number is required'); return }
     try {
-      await updateMut.mutateAsync({ id: person.id, data: editForm })
+      const payload: Record<string, unknown> = {
+        firstName: editForm.firstName, lastName: editForm.lastName,
+        middleName: editForm.middleName || null,
+        emailAddress: editForm.emailAddress, tel: editForm.tel,
+        gender: editForm.gender, dateOfBirth: editForm.dateOfBirth,
+        address: editForm.address, isBaptised: editForm.isBaptised,
+        churchId: editForm.churchId ? Number(editForm.churchId) : null,
+      }
+      if (editForm.isBaptised) {
+        payload.serialNumber = editForm.serialNumber ? Number(editForm.serialNumber) : null
+        payload.dateOfBaptism = editForm.dateOfBaptism || null
+        payload.worshipCenter = editForm.worshipCenter || null
+        payload.bibleVerse = editForm.bibleVerse || null
+        payload.baptisedBy = editForm.baptisedBy || null
+        payload.remark = editForm.remark || null
+      }
+      await updateMut.mutateAsync({ id: person.id, data: payload as Partial<Person> })
       toast.success('Member updated')
       setShowEdit(false)
     } catch (err) {
@@ -537,10 +569,29 @@ export default function PersonDetail() {
                       </div>
                     </div>
                     <div className="mf-field">
-                      <label className="mf-label">Phone</label>
+                      <label className="mf-label">Phone <span className="required">*</span></label>
                       <div style={{ position: 'relative' }}>
                         <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none' }}><IconPhone /></span>
-                        <input className="mf-input" style={{ paddingLeft: '2.25rem' }} type="tel" value={editForm.tel} onChange={(e) => setEditForm({ ...editForm, tel: e.target.value })} />
+                        <input className="mf-input" style={{ paddingLeft: '2.25rem' }} type="tel" value={editForm.tel} onChange={(e) => setEditForm({ ...editForm, tel: e.target.value })} required />
+                      </div>
+                    </div>
+                    <div className="mf-field full">
+                    </div>
+                  </div>
+                </div>
+                <div className="mf-section">
+                  <h4 className="mf-section-title"><IconChurch /> Church</h4>
+                  <div className="mf-grid">
+                    <div className="mf-field full">
+                      <label className="mf-label">Church</label>
+                      <div style={{ position: 'relative' }}>
+                        <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none' }}><IconChurch /></span>
+                        <select className="mf-input" style={{ paddingLeft: '2.25rem' }} value={editForm.churchId} onChange={(e) => setEditForm({ ...editForm, churchId: e.target.value })}>
+                          <option value="">Select a church</option>
+                          {churches.map((c) => (
+                            <option key={c.id} value={c.id}>{c.name}</option>
+                          ))}
+                        </select>
                       </div>
                     </div>
                   </div>
@@ -555,6 +606,37 @@ export default function PersonDetail() {
                     <span className="mf-toggle-label">Baptised</span>
                     <span className="mf-toggle-hint">{editForm.isBaptised ? 'Communicant Member' : 'Non-Communicant Member'}</span>
                   </div>
+                  {editForm.isBaptised && (
+                    <div style={{ marginTop: '1rem' }}>
+                      <h4 className="mf-section-title" style={{ fontSize: '0.8125rem' }}>Baptism Details</h4>
+                      <div className="mf-grid">
+                        <div className="mf-field">
+                          <label className="mf-label">Serial Number <span className="required">*</span></label>
+                          <input className="mf-input" type="number" value={editForm.serialNumber} onChange={(e) => setEditForm({ ...editForm, serialNumber: e.target.value })} />
+                        </div>
+                        <div className="mf-field">
+                          <label className="mf-label">Date of Baptism <span className="required">*</span></label>
+                          <input className="mf-input" type="date" value={editForm.dateOfBaptism} onChange={(e) => setEditForm({ ...editForm, dateOfBaptism: e.target.value })} />
+                        </div>
+                        <div className="mf-field">
+                          <label className="mf-label">Worship Center <span className="required">*</span></label>
+                          <input className="mf-input" value={editForm.worshipCenter} onChange={(e) => setEditForm({ ...editForm, worshipCenter: e.target.value })} />
+                        </div>
+                        <div className="mf-field">
+                          <label className="mf-label">Bible Verse <span className="required">*</span></label>
+                          <input className="mf-input" value={editForm.bibleVerse} onChange={(e) => setEditForm({ ...editForm, bibleVerse: e.target.value })} />
+                        </div>
+                        <div className="mf-field">
+                          <label className="mf-label">Baptised By <span className="required">*</span></label>
+                          <input className="mf-input" value={editForm.baptisedBy} onChange={(e) => setEditForm({ ...editForm, baptisedBy: e.target.value })} />
+                        </div>
+                        <div className="mf-field full">
+                          <label className="mf-label">Remark</label>
+                          <textarea className="mf-input" rows={2} value={editForm.remark} onChange={(e) => setEditForm({ ...editForm, remark: e.target.value })} />
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="mf-footer">

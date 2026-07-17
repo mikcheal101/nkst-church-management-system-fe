@@ -59,6 +59,14 @@ export function useAssignRole() {
   })
 }
 
+export function useRevokeRole() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ userId, roleId }: { userId: string; roleId: string }) => unwrap(authApi.revokeRole(userId, roleId)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['users'] }),
+  })
+}
+
 export function useUpdateProfile() {
   return useMutation({
     mutationFn: (data: ProfileUpdateRequest) => unwrap(authApi.updateProfile(data)),

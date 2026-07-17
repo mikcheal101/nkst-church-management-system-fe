@@ -25,7 +25,7 @@ function parseToken(token: string): User | null {
       username: payload.sub || payload.username || '',
       churchId: payload.churchId,
       phoneNumber: payload.phoneNumber,
-      permissions: payload.permissions || [],
+      permissions: payload.permissions ?? payload.authorities ?? [],
       roles: payload.roles ?? (payload.role ? [payload.role] : []),
     }
   } catch {

@@ -1,6 +1,6 @@
 {
   "app": { "title": "NKST CMS", "subtitle": "Mkav a Mhambe a Ajo" },
-  "nav": { "dashboard": "Dashboard", "pastors": "Mba wase", "elders": "Mba eren", "deacons": "Dikona", "people": "Ajo", "churches": "Mhambe ajo", "announcements": "Ager", "projects": "Akaa a er", "contributions": "Ikyav", "media": "Media", "messages": "Or", "payments": "Kwaagh", "workflow": "Uryo", "notifications": "Ager", "members": "Ajo", "settings": "Atsa" },
+  "nav": { "dashboard": "Dashboard", "pastors": "Mba wase", "elders": "Mba eren", "deacons": "Dikona", "people": "Ajo", "churches": "Mhambe ajo", "announcements": "Ager", "projects": "Akaa a er", "contributions": "Ikyav", "media": "Media", "messages": "Or", "payments": "Kwaagh", "workflow": "Uryo", "notifications": "Ager", "members": "Ajo", "admins": "Admins", "settings": "Atsa" },
   "auth": {
     "login": "Ngohol", "register": "Kaa", "logout": "Gbaa",
     "username": "Orkohol", "password": "Pasiidi",

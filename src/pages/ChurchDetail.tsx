@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { showSuccessToast, showErrorToast } from '../shared/utils/swal'
+import { useAuth } from '../context/AuthContext'
 import { useChurch, useUpdateChurch, useSubChurches } from '../hooks/useChurches'
 import { useChurchMembers } from '../hooks/usePeople'
 import { unwrap } from '../hooks/useApi'
@@ -381,6 +382,7 @@ type PositionKey = 'pastors' | 'elders' | 'deacons'
 
 export default function ChurchDetail() {
   const { t } = useTranslation()
+  const { user } = useAuth()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const churchId = id ? Number(id) : null
@@ -478,6 +480,16 @@ export default function ChurchDetail() {
     return '—'
   }
 
+  const positionPerms: Record<PositionKey, string> = {
+    pastors: 'can_read_pastor',
+    elders: 'can_read_elders',
+    deacons: 'can_read_deacons',
+  }
+
+  const visiblePositions = (['pastors', 'elders', 'deacons'] as const).filter(
+    (key) => user?.permissions?.includes(positionPerms[key]),
+  )
+
   function renderActions(key: PositionKey): Action<PositionHolder>[] {
     return [
       {
@@ -536,7 +548,7 @@ export default function ChurchDetail() {
       </header>
 
       <div className="cd-tables">
-        {(['pastors', 'elders', 'deacons'] as const).map((key) => (
+        {visiblePositions.map((key) => (
           <CollapsibleCard key={key} title={key.charAt(0).toUpperCase() + key.slice(1)} count={c[key]?.length ?? 0} onAdd={() => setAssignTarget(key)}>
             <SearchableTable
               data={c[key] ?? []}
@@ -549,6 +561,7 @@ export default function ChurchDetail() {
           </CollapsibleCard>
         ))}
 
+        {user?.permissions?.includes('can_read_church') && (
         <CollapsibleCard title="Sub Churches" count={subChurches.length}>
           <SearchableTable
             data={subChurches}
@@ -559,7 +572,9 @@ export default function ChurchDetail() {
             actions={childChurchActions}
           />
         </CollapsibleCard>
+        )}
 
+        {user?.permissions?.includes('can_read_members') && (
         <CollapsibleCard title="Members" count={membersList.length}>
           <SearchableTable
             data={membersList}
@@ -590,6 +605,7 @@ export default function ChurchDetail() {
             ]}
           />
         </CollapsibleCard>
+        )}
       </div>
 
       {assignTarget && (
