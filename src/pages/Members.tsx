@@ -2,8 +2,9 @@ import { useState, useMemo, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
-import { usePeopleList, useCreatePerson, useUpdatePerson, useDeletePerson } from '../hooks/usePeople'
+import { usePeopleList, useCreatePerson, useUpdatePerson, useDeletePerson, useMakeChurchAdmin } from '../hooks/usePeople'
 import { useAllChurches } from '../hooks/useChurches'
+import { useAuth } from '../context/AuthContext'
 import ConfirmDialog from '../shared/components/ConfirmDialog'
 import type { Person } from '../services/api'
 
@@ -49,6 +50,9 @@ const IconArrowUpDown = () => (
 const IconCheck = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
 )
+const IconShield = ({ filled }: { filled?: boolean }) => filled
+  ? <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+  : <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
 const IconCross = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v20M2 12h20" strokeWidth="3"/></svg>
 )
@@ -72,7 +76,7 @@ const emptyForm: FormData = {
 }
 
 function getBaptised(p: Person) {
-  return p.baptised ?? p.isBaptised ?? p.isBaptized ?? p.isCommunicant ?? false
+  return p.baptised ?? p.isBaptised ?? false
 }
 
 const GENDERS = ['', 'Male', 'Female'] as const
@@ -133,6 +137,9 @@ function SelectFilter({ value, onChange, options, placeholder }: {
 export default function Members() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const allPerms = (user?.permissions ?? []).map((p) => p.toLowerCase())
+  const canMakeAdmin = allPerms.includes('can_update_church') && allPerms.includes('can_update_members')
 
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
@@ -168,17 +175,27 @@ export default function Members() {
     return items
   }, [serverData, genderFilter, statusFilter])
 
+  const churchHasAdmin = useMemo(() => {
+    const map = new Map<number, boolean>()
+    for (const p of serverData) {
+      if (p.admin && p.church?.id) map.set(p.church.id, true)
+    }
+    return map
+  }, [serverData])
+
   const { data: churchesData } = useAllChurches()
   const churches = churchesData?.content ?? []
 
   const createMut = useCreatePerson()
   const updateMut = useUpdatePerson()
   const deleteMut = useDeletePerson()
+  const makeAdminMut = useMakeChurchAdmin()
 
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<Person | null>(null)
   const [form, setForm] = useState<FormData>(emptyForm)
   const [deleteTarget, setDeleteTarget] = useState<Person | null>(null)
+  const [adminTarget, setAdminTarget] = useState<Person | null>(null)
 
   function openCreate() { setEditing(null); setForm(emptyForm); setShowForm(true) }
   function openEdit(p: Person) {
@@ -188,7 +205,7 @@ export default function Members() {
       firstName: p.firstName, lastName: p.lastName, middleName: p.middleName || '',
       emailAddress: p.emailAddress || '', tel: p.tel || '',
       gender: p.gender, address: p.address || '',
-      isBaptised: getBaptised(p), churchId: p.churchId ? String(p.churchId) : '',
+      isBaptised: getBaptised(p), churchId: p.church?.id ? String(p.church.id) : '',
       serialNumber: rec?.serialNumber ? String(rec.serialNumber) : '',
       dateOfBaptism: rec?.dateOfBaptism || '',
       worshipCenter: rec?.worshipCenter || '',
@@ -237,6 +254,18 @@ export default function Members() {
       setDeleteTarget(null)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Delete failed')
+    }
+  }
+
+  async function handleMakeAdmin() {
+    if (!adminTarget) return
+    const name = [adminTarget.firstName, adminTarget.lastName].filter(Boolean).join(' ')
+    try {
+      await makeAdminMut.mutateAsync(adminTarget.id)
+      toast.success(`${name} is now church admin`)
+      setAdminTarget(null)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed')
     }
   }
 
@@ -370,148 +399,123 @@ export default function Members() {
 
       {!isLoading && filtered.length > 0 && (
         <>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
-            gap: '0.875rem',
-          }}>
-            {filtered.map((p) => {
-              const baptised = getBaptised(p)
-              const initials = `${(p.firstName || '')[0] || ''}${(p.lastName || '')[0] || ''}`.toUpperCase()
-              const fullName = [p.firstName, p.middleName, p.lastName].filter(Boolean).join(' ')
-              return (
-                <div
-                  key={p.id}
-                  style={{
-                    background: 'var(--color-surface)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: 12,
-                    padding: '1rem 1.125rem',
-                    cursor: 'pointer',
-                    transition: 'box-shadow 0.2s, transform 0.2s',
-                    position: 'relative',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.boxShadow = '0 4px 16px rgba(0,0,0,0.08)'
-                    e.currentTarget.style.transform = 'translateY(-2px)'
-                    e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--color-primary) 25%, var(--color-border))'
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.boxShadow = 'none'
-                    e.currentTarget.style.transform = 'none'
-                    e.currentTarget.style.borderColor = 'var(--color-border)'
-                  }}
-                  onClick={() => navigate(`/members/${p.id}`)}
-                >
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.875rem' }}>
-                    <div style={{
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      width: 44, height: 44, borderRadius: '50%',
-                      background: 'linear-gradient(135deg, var(--color-primary), #5c0e0e)',
-                      color: '#fff', fontSize: '1rem', fontWeight: 700,
-                      flexShrink: 0,
-                    }}>
-                      {initials}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: '0.9375rem', fontWeight: 600, color: 'var(--color-text)', marginBottom: '0.25rem' }}>
-                        {fullName}
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.125rem' }}>
-                        {p.emailAddress && (
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
-                            <IconEmail /> {p.emailAddress}
-                          </span>
-                        )}
-                        {p.tel && (
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', fontSize: '0.75rem', color: 'var(--color-text-secondary)' }}>
-                            <IconPhone /> {p.tel}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <div style={{
-                    display: 'flex', alignItems: 'center', gap: '0.5rem',
-                    marginTop: '0.75rem', paddingTop: '0.75rem',
-                    borderTop: '1px solid var(--color-border)',
-                  }}>
-                    <span style={{
-                      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                      padding: '0.125rem 0.5rem', borderRadius: 999,
-                      fontSize: '0.625rem', fontWeight: 600,
-                      background: 'color-mix(in srgb, var(--color-primary) 8%, transparent)',
-                      color: 'var(--color-primary)',
-                      border: '1px solid color-mix(in srgb, var(--color-primary) 15%, transparent)',
-                    }}>
-                      {p.gender}
-                    </span>
-                    <span style={{
-                      display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
-                      padding: '0.125rem 0.5rem', borderRadius: 999,
-                      fontSize: '0.625rem', fontWeight: 600,
-                      background: baptised
-                        ? 'color-mix(in srgb, var(--color-success) 12%, transparent)'
-                        : 'color-mix(in srgb, var(--color-text-muted) 10%, transparent)',
-                      color: baptised ? 'var(--color-success)' : 'var(--color-text-muted)',
-                      border: `1px solid ${baptised
-                        ? 'color-mix(in srgb, var(--color-success) 20%, transparent)'
-                        : 'color-mix(in srgb, var(--color-text-muted) 15%, transparent)'}`,
-                    }}>
-                      <span style={{
-                        display: 'inline-block', width: 4, height: 4, borderRadius: '50%',
-                        background: baptised ? 'var(--color-success)' : 'var(--color-text-muted)',
-                      }} />
-                      {baptised ? 'Communicant' : 'Non-communicant'}
-                    </span>
-                    <div style={{ marginLeft: 'auto', display: 'flex', gap: '0.125rem' }}>
-                      <button
-                        style={{
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          width: 28, height: 28, border: 'none', borderRadius: 6,
-                          background: 'transparent', color: 'var(--color-text-muted)',
-                          cursor: 'pointer', transition: 'background 0.12s, color 0.12s',
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--color-bg)'; e.currentTarget.style.color = 'var(--color-text)' }}
-                        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--color-text-muted)' }}
-                        onClick={(e) => { e.stopPropagation(); navigate(`/members/${p.id}`) }}
-                        title="View"
-                      >
-                        <IconEye />
-                      </button>
-                      <button
-                        style={{
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          width: 28, height: 28, border: 'none', borderRadius: 6,
-                          background: 'transparent', color: 'var(--color-text-muted)',
-                          cursor: 'pointer', transition: 'background 0.12s, color 0.12s',
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--color-bg)'; e.currentTarget.style.color = 'var(--color-text)' }}
-                        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--color-text-muted)' }}
-                        onClick={(e) => { e.stopPropagation(); openEdit(p) }}
-                        title="Edit"
-                      >
-                        <IconEdit />
-                      </button>
-                      <button
-                        style={{
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          width: 28, height: 28, border: 'none', borderRadius: 6,
-                          background: 'transparent', color: 'var(--color-text-muted)',
-                          cursor: 'pointer', transition: 'background 0.12s, color 0.12s',
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.background = 'color-mix(in srgb, var(--color-error) 10%, transparent)'; e.currentTarget.style.color = 'var(--color-error)' }}
-                        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--color-text-muted)' }}
-                        onClick={(e) => { e.stopPropagation(); setDeleteTarget(p) }}
-                        title="Delete"
-                      >
-                        <IconTrash />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
+          <div className="settings-table-wrap" style={{ overflowX: 'auto' }}>
+            <table className="settings-table">
+              <thead>
+                <tr>
+                  <th>Member</th>
+                  <th>Phone</th>
+                  <th>Church</th>
+                  <th>Status</th>
+                  <th className="settings-th-actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((p) => {
+                  const baptised = getBaptised(p)
+                  const initials = `${(p.firstName || '')[0] || ''}${(p.lastName || '')[0] || ''}`.toUpperCase()
+                  const fullName = [p.firstName, p.middleName, p.lastName].filter(Boolean).join(' ')
+                  const churchName = p.church?.name
+                  const isAdmin = p.admin === true
+                  const churchAlreadyHasAdmin = !isAdmin && !!p.church?.id && churchHasAdmin.get(p.church.id)
+                  return (
+                    <tr key={p.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/members/${p.id}`)}>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+                          <div style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            width: 34, height: 34, borderRadius: '50%',
+                            background: isAdmin
+                              ? 'linear-gradient(135deg, var(--color-accent), #b45309)'
+                              : 'linear-gradient(135deg, var(--color-primary), #5c0e0e)',
+                            color: '#fff', fontSize: '0.75rem', fontWeight: 700,
+                            flexShrink: 0,
+                            boxShadow: isAdmin ? '0 0 0 2px var(--color-surface), 0 0 0 3.5px var(--color-accent)' : undefined,
+                          }}>
+                            {initials}
+                          </div>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 600, fontSize: '0.875rem', display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fullName}</span>
+                              {isAdmin && (
+                                <span style={{
+                                  display: 'inline-flex', alignItems: 'center', gap: '0.1875rem',
+                                  padding: '0.0625rem 0.4375rem', borderRadius: 999,
+                                  fontSize: '0.5625rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.03em',
+                                  background: 'color-mix(in srgb, var(--color-accent) 12%, transparent)',
+                                  color: 'var(--color-accent)',
+                                  flexShrink: 0,
+                                }}>
+                                  <svg width="8" height="8" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.27 5.82 22 7 14.14l-5-4.87 6.91-1.01z"/></svg>
+                                  Admin
+                                </span>
+                              )}
+                            </div>
+                            {p.emailAddress && <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.emailAddress}</div>}
+                          </div>
+                        </div>
+                      </td>
+                      <td style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>{p.tel || '—'}</td>
+                      <td style={{ fontSize: '0.8125rem' }}>{churchName || <span style={{ color: 'var(--color-text-muted)' }}>—</span>}</td>
+                      <td>
+                        <span style={{
+                          display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
+                          padding: '0.125rem 0.5rem', borderRadius: 999,
+                          fontSize: '0.6875rem', fontWeight: 600,
+                          background: baptised
+                            ? 'color-mix(in srgb, var(--color-success) 12%, transparent)'
+                            : 'color-mix(in srgb, var(--color-text-muted) 10%, transparent)',
+                          color: baptised ? 'var(--color-success)' : 'var(--color-text-muted)',
+                        }}>
+                          <span style={{
+                            display: 'inline-block', width: 4, height: 4, borderRadius: '50%',
+                            background: baptised ? 'var(--color-success)' : 'var(--color-text-muted)',
+                          }} />
+                          {baptised ? 'Communicant' : 'Non-communicant'}
+                        </span>
+                      </td>
+                      <td className="settings-td-actions">
+                        <div className="btn-icon-group">
+                          <button className="btn-icon" data-tooltip="View" onClick={(e) => { e.stopPropagation(); navigate(`/members/${p.id}`) }}>
+                            <IconEye />
+                          </button>
+                          <button className="btn-icon" data-tooltip="Edit" onClick={(e) => { e.stopPropagation(); openEdit(p) }}>
+                            <IconEdit />
+                          </button>
+                          {canMakeAdmin && p.church?.id && (
+                            <button
+                              className="btn-icon"
+                              data-tooltip={isAdmin ? 'Church admin' : 'Make admin'}
+                              style={{
+                                color: isAdmin
+                                  ? 'var(--color-success)'
+                                  : churchAlreadyHasAdmin
+                                    ? 'var(--color-accent)'
+                                    : 'var(--color-accent)',
+                              }}
+                              disabled={isAdmin || makeAdminMut.isPending}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setAdminTarget(p)
+                              }}
+                            >
+                              <IconShield filled={isAdmin} />
+                            </button>
+                          )}
+                          <button
+                            className="btn-icon btn-icon-danger"
+                            data-tooltip="Delete"
+                            onClick={(e) => { e.stopPropagation(); setDeleteTarget(p) }}
+                          >
+                            <IconTrash />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           </div>
 
           <div className="pagination pagination-right" style={{ marginTop: '1.25rem' }}>
@@ -621,6 +625,37 @@ export default function Members() {
                         </select>
                       </div>
                     </div>
+                    {editing && canMakeAdmin && form.churchId && (
+                      <div className="mf-field full">
+                        {editing.admin ? (
+                          <div style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem',
+                            padding: '0.625rem 1rem',
+                            borderRadius: 10, width: '100%',
+                            background: 'color-mix(in srgb, var(--color-success) 8%, transparent)',
+                            border: '1px solid color-mix(in srgb, var(--color-success) 20%, transparent)',
+                            color: 'var(--color-success)',
+                            fontSize: '0.8125rem', fontWeight: 600,
+                          }}>
+                            <IconShield filled />
+                            Church Admin
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            style={{ width: '100%', justifyContent: 'center', gap: '0.5rem' }}
+                            onClick={() => {
+                              setShowForm(false)
+                              setAdminTarget(editing)
+                            }}
+                          >
+                            <IconShield />
+                            Make Church Admin
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="mf-section">
@@ -686,6 +721,22 @@ export default function Members() {
         onCancel={() => setDeleteTarget(null)}
         danger
         loading={deleteMut.isPending}
+      />
+
+      <ConfirmDialog
+        open={!!adminTarget}
+        title="Make Church Admin"
+        message={adminTarget
+          ? adminTarget.admin
+            ? `${[adminTarget.firstName, adminTarget.lastName].filter(Boolean).join(' ')} is already the admin of ${adminTarget.church?.name ?? 'their church'}.`
+            : adminTarget.church?.id && churchHasAdmin.get(adminTarget.church.id)
+              ? `${adminTarget.church?.name ?? 'This church'} already has an admin. This will replace the current admin with ${[adminTarget.firstName, adminTarget.lastName].filter(Boolean).join(' ')}.`
+              : `Are you sure you want to make ${[adminTarget.firstName, adminTarget.lastName].filter(Boolean).join(' ')} the admin of ${adminTarget.church?.name ?? 'their church'}?`
+          : ''}
+        confirmLabel="Make Admin"
+        onConfirm={handleMakeAdmin}
+        onCancel={() => setAdminTarget(null)}
+        loading={makeAdminMut.isPending}
       />
     </div>
   )

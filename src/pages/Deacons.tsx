@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useDeaconsList, useCreateDeacon, useUpdateDeacon, useDeleteDeacon } from '../hooks/usePeople'
+import { useAuth } from '../context/AuthContext'
 import { showSuccessToast, showErrorToast, showConfirm } from '../shared/utils/swal'
 import type { Person } from '../services/api'
 
@@ -31,6 +32,12 @@ const PAGE_SIZE = 10
 
 export default function Deacons() {
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const allPerms = (user?.permissions ?? []).map((p) => p.toLowerCase())
+  const canCreate = allPerms.includes('can_create_deacons')
+  const canRead = allPerms.includes('can_read_deacons')
+  const canUpdate = allPerms.includes('can_update_deacons')
+  const canDelete = allPerms.includes('can_delete_deacons')
   const { data: deacons = [], isLoading } = useDeaconsList()
   const createMut = useCreateDeacon()
   const updateMut = useUpdateDeacon()
@@ -53,7 +60,7 @@ export default function Deacons() {
   function openCreate() { setEditing(null); setForm(emptyForm); setShowForm(true) }
   function openEdit(p: Person) {
     setEditing(p)
-    setForm({ firstName: p.firstName, lastName: p.lastName, email: p.email || '', phoneNumber: p.phoneNumber || '', gender: p.gender, address: p.address })
+    setForm({ firstName: p.firstName, lastName: p.lastName, email: p.email || '', phoneNumber: p.phoneNumber || '', gender: p.gender, address: p.address || '' })
     setShowForm(true)
   }
 
@@ -62,7 +69,7 @@ export default function Deacons() {
     if (!form.firstName.trim() || !form.lastName.trim()) { showErrorToast('Name is required'); return }
     try {
       if (editing) {
-        await updateMut.mutateAsync({ id: editing.id, data: form })
+        await updateMut.mutateAsync({ id: String(editing.id), data: form })
         showSuccessToast('Deacon updated')
       } else {
         await createMut.mutateAsync(form)
@@ -75,7 +82,7 @@ export default function Deacons() {
   async function handleDelete(person: Person) {
     const confirmed = await showConfirm({ title: 'Delete deacon?', text: 'This action cannot be undone.', danger: true })
     if (!confirmed) return
-    try { await deleteMut.mutateAsync(person.id); showSuccessToast('Deacon deleted') }
+    try { await deleteMut.mutateAsync(String(person.id)); showSuccessToast('Deacon deleted') }
     catch (err) { showErrorToast(err instanceof Error ? err.message : 'Delete failed') }
   }
 
@@ -86,7 +93,7 @@ export default function Deacons() {
           <h2 className="page-title">Deacons</h2>
           <p className="page-subtitle">Manage church deacons</p>
         </div>
-        <button className="btn btn-create" onClick={openCreate}><IconPlus /> Add Deacon</button>
+        {canCreate && <button className="btn btn-create" onClick={openCreate}><IconPlus /> Add Deacon</button>}
       </div>
 
       <div className="crud-table-toolbar">
@@ -124,9 +131,9 @@ export default function Deacons() {
                 <td><span className="crud-gender">{p.gender}</span></td>
                 <td>
                   <div className="table-actions">
-                    <button className="table-action-btn" onClick={() => navigate(`/deacons/${p.id}`)} title="View"><IconEye /></button>
-                    <button className="table-action-btn" onClick={() => openEdit(p)} title="Edit"><IconEdit /></button>
-                    <button className="table-action-btn" style={{ color: 'var(--color-error)' }} onClick={() => handleDelete(p)} title="Delete"><IconTrash /></button>
+                    {canRead && <button className="table-action-btn" onClick={() => navigate(`/deacons/${p.id}`)} title="View"><IconEye /></button>}
+                    {canUpdate && <button className="table-action-btn" onClick={() => openEdit(p)} title="Edit"><IconEdit /></button>}
+                    {canDelete && <button className="table-action-btn" style={{ color: 'var(--color-error)' }} onClick={() => handleDelete(p)} title="Delete"><IconTrash /></button>}
                   </div>
                 </td>
               </tr>

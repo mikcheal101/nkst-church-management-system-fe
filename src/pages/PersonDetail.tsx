@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
-import { usePerson, useUpdatePerson, useDeletePerson } from '../hooks/usePeople'
+import { usePerson, useUpdatePerson, useDeletePerson, useMakeChurchAdmin } from '../hooks/usePeople'
 import { useAllChurches } from '../hooks/useChurches'
 import type { Person } from '../services/api'
 import ConfirmDialog from '../shared/components/ConfirmDialog'
@@ -151,6 +151,7 @@ export default function PersonDetail() {
   const { data: person, isLoading } = usePerson(id)
   const updateMut = useUpdatePerson()
   const deleteMut = useDeletePerson()
+  const makeChurchAdminMut = useMakeChurchAdmin()
 
   const { data: churchesData } = useAllChurches()
   const churches = churchesData?.content ?? []
@@ -208,7 +209,7 @@ export default function PersonDetail() {
     )
   }
 
-  const baptised = person.baptised ?? person.isBaptised ?? person.isBaptized ?? person.isCommunicant ?? false
+  const baptised = person.baptised ?? person.isBaptised ?? false
   const initials = `${(person.firstName || '')[0] || ''}${(person.lastName || '')[0] || ''}`
   const fullName = [person.firstName, person.middleName, person.lastName].filter(Boolean).join(' ')
   const record = person.baptismRecord
@@ -216,8 +217,8 @@ export default function PersonDetail() {
   const contactEmail = person.emailAddress || person.email
   const contactPhone = person.tel || person.phoneNumber
   const church = person.church
-  const churchName = church?.name ?? person.churchName
-  const churchId = church?.id ?? (person.churchId ? Number(person.churchId) : null)
+  const churchName = church?.name
+  const churchId = church?.id ?? null
 
   function openEdit() {
     if (!person) return
@@ -231,8 +232,8 @@ export default function PersonDetail() {
       tel: person.tel || person.phoneNumber || '',
       dateOfBirth: person.dateOfBirth || '',
       address: person.address || '',
-      isBaptised: person.baptised ?? person.isBaptised ?? person.isBaptized ?? person.isCommunicant ?? false,
-      churchId: person.churchId ? String(person.churchId) : '',
+      isBaptised: person.baptised ?? person.isBaptised ?? false,
+      churchId: person.church?.id ? String(person.church.id) : '',
       serialNumber: rec?.serialNumber ? String(rec.serialNumber) : '',
       dateOfBaptism: rec?.dateOfBaptism || '',
       worshipCenter: rec?.worshipCenter || '',
@@ -594,6 +595,27 @@ export default function PersonDetail() {
                         </select>
                       </div>
                     </div>
+                    {editForm.churchId && (
+                      <div className="mf-field full">
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          style={{ width: '100%', justifyContent: 'center' }}
+                          disabled={makeChurchAdminMut.isPending}
+                          onClick={async () => {
+                            if (!person) return
+                            try {
+                              await makeChurchAdminMut.mutateAsync(String(person.id))
+                              toast.success('Member is now church admin')
+                            } catch (err) {
+                              toast.error(err instanceof Error ? err.message : 'Failed to make admin')
+                            }
+                          }}
+                        >
+                          {makeChurchAdminMut.isPending ? 'Setting admin...' : 'Make Church Admin'}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="mf-section">

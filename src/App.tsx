@@ -53,7 +53,9 @@ export default function App() {
         <Route path="/churches/:id" element={<PermissionRoute permission="can_view_church"><ProtectedRoute><Layout><ChurchDetail /></Layout></ProtectedRoute></PermissionRoute>} />
         <Route path="/pastors" element={<PermissionRoute permission="can_read_pastor"><ProtectedRoute><Layout><Pastors /></Layout></ProtectedRoute></PermissionRoute>} />
         <Route path="/pastors/:id" element={<PermissionRoute permission="can_view_pastor"><ProtectedRoute><Layout><PastorDetail /></Layout></ProtectedRoute></PermissionRoute>} />
+        <Route path="/elders" element={<PermissionRoute permission="can_read_elders"><ProtectedRoute><Layout><Elders /></Layout></ProtectedRoute></PermissionRoute>} />
         <Route path="/elders/:id" element={<PermissionRoute permission="can_view_elders"><ProtectedRoute><Layout><PersonDetail /></Layout></ProtectedRoute></PermissionRoute>} />
+        <Route path="/deacons" element={<PermissionRoute permission="can_read_deacons"><ProtectedRoute><Layout><Deacons /></Layout></ProtectedRoute></PermissionRoute>} />
         <Route path="/deacons/:id" element={<PermissionRoute permission="can_view_deacons"><ProtectedRoute><Layout><PersonDetail /></Layout></ProtectedRoute></PermissionRoute>} />
         <Route path="/members/:id" element={<PermissionRoute permission="can_view_members"><ProtectedRoute><Layout><PersonDetail /></Layout></ProtectedRoute></PermissionRoute>} />
         <Route path="/projects" element={<PermissionRoute permission="can_read_projects"><ProtectedRoute><Layout><Projects /></Layout></ProtectedRoute></PermissionRoute>} />

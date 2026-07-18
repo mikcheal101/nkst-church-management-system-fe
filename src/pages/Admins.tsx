@@ -29,7 +29,7 @@ export default function Admins() {
   const churchId = currentUser?.churchId
 
   const [query, setQuery] = useState('')
-  const [showCreate, setShowCreate] = useState<string | null>(null)
+  const [showCreate, setShowCreate] = useState<number | null>(null)
   const [newUsername, setNewUsername] = useState('')
   const [newPassword, setNewPassword] = useState('')
 
@@ -59,7 +59,7 @@ export default function Admins() {
     return { hasAccount: true, isAdmin: roles.includes(ADMIN_ROLE) }
   }
 
-  async function handleAssign(memberId: string, userId: string) {
+  async function handleAssign(memberId: number, userId: string) {
     try {
       await assignMut.mutateAsync({ userId, roleId: ADMIN_ROLE })
       toast.success('Admin role assigned')
@@ -68,7 +68,7 @@ export default function Admins() {
     }
   }
 
-  async function handleRevoke(memberId: string, userId: string) {
+  async function handleRevoke(memberId: number, userId: string) {
     try {
       await revokeMut.mutateAsync({ userId, roleId: ADMIN_ROLE })
       toast.success('Admin role removed')
@@ -192,7 +192,7 @@ export default function Admins() {
                 <tr key={m.id}>
                   <td style={{ fontWeight: 500 }}>{fullName}</td>
                   <td>{m.tel || m.phoneNumber || '-'}</td>
-                  <td>{m.churchName || '-'}</td>
+                  <td>{m.church?.name || '-'}</td>
                   <td>
                     <span className={`badge ${hasAccount ? 'badge-success' : 'badge-secondary'}`}>
                       {hasAccount ? 'Yes' : 'No'}

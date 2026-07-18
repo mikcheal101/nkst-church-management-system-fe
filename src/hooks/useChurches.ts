@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { churchApi, type Church, type ChurchRequest, type PageResponse } from '../services/api'
+import { useMutation, useQuery, useQueryClient, useQueries } from '@tanstack/react-query'
+import { churchApi, peopleApi, type Church, type ChurchRequest, type PageResponse } from '../services/api'
 import { unwrap } from './useApi'
 
 export function useChurches(page: number, size = 10, search?: string, sort?: string) {
@@ -56,10 +56,7 @@ export function useSubChurches(id: number | null) {
   return useQuery<Church[]>({
     queryKey: ['sub-churches', id],
     queryFn: async () => {
-      const rawResult = await churchApi.getSubChurches(id!);
-      console.log('rawResult from churchApi.getSubChurches:', rawResult);
       const result = await unwrap(churchApi.getSubChurches(id!));
-      console.log('result after unwrap:', result);
       if (Array.isArray(result)) {
         return result;
       }
@@ -79,4 +76,22 @@ export function useSubChurches(id: number | null) {
     },
     enabled: id !== null,
   })
+}
+
+export function useChurchesAdminStatus(churchIds: number[]) {
+  const results = useQueries({
+    queries: churchIds.map((id) => ({
+      queryKey: ['church-admin-status', id],
+      queryFn: async () => {
+        const res = await peopleApi.hasChurchAdmin(id)
+        return { id, hasAdmin: res.data ?? false }
+      },
+      staleTime: 30_000,
+    })),
+  })
+  const map = new Map<number, boolean>()
+  results.forEach((r) => {
+    if (r.data) map.set(r.data.id, r.data.hasAdmin)
+  })
+  return map
 }

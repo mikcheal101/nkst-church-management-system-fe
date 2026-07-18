@@ -101,7 +101,7 @@ export default function Pastors() {
   const allRoles = [...new Set(pastors.map((p) => p.position).filter(Boolean))] as string[]
 
   const filtered = pastors.filter((p) => {
-    const matchSearch = !query.trim() || `${p.firstName} ${p.lastName} ${p.middleName ?? ''} ${p.email ?? ''} ${p.phoneNumber ?? ''} ${p.position ?? ''} ${p.churchName ?? ''}`.toLowerCase().includes(query.toLowerCase())
+    const matchSearch = !query.trim() || `${p.firstName} ${p.lastName} ${p.middleName ?? ''} ${p.email ?? ''} ${p.phoneNumber ?? ''} ${p.position ?? ''} ${p.church?.name ?? ''}`.toLowerCase().includes(query.toLowerCase())
     const matchRole = !roleFilter || p.position === roleFilter
     return matchSearch && matchRole
   })
@@ -126,7 +126,7 @@ export default function Pastors() {
     setEditing(p)
     setForm({
       pastorRoleId: p.pastorRoleId ?? '',
-      churchId: p.church ? (p.church.id as number) : p.churchId ? Number(p.churchId) : '',
+      churchId: p.church?.id ?? '',
       memberId: Number(p.id),
     })
     setMemberSearch(`${p.firstName} ${p.lastName}`)
@@ -145,7 +145,7 @@ export default function Pastors() {
       if (!payload.pastorRoleId) { toast.error('Pastor role is required'); return }
       if (!payload.churchId) { toast.error('Church is required'); return }
       if (editing) {
-        await updateMut.mutateAsync({ id: editing.id, data: payload as { memberId: number; pastorRoleId: number; churchId: number } })
+        await updateMut.mutateAsync({ id: String(editing.id), data: payload as { memberId: number; pastorRoleId: number; churchId: number } })
         toast.success('Pastor updated')
       } else {
         await createMut.mutateAsync(payload as { memberId: number; pastorRoleId: number; churchId: number })
@@ -159,7 +159,7 @@ export default function Pastors() {
   async function handleDelete() {
     if (!deleteTarget) return
     try {
-      await deleteMut.mutateAsync(deleteTarget.id)
+      await deleteMut.mutateAsync(String(deleteTarget.id))
       toast.success('Pastor deleted')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Delete failed')
@@ -239,8 +239,8 @@ export default function Pastors() {
                     </td>
                     <td><span className="role-badge">{p.position || 'Pastor'}</span></td>
                     <td>
-                      {p.churchName ? (
-                        <span className="church-cell"><IconMapPin /> {p.churchName}</span>
+                      {p.church?.name ? (
+                        <span className="church-cell"><IconMapPin /> {p.church.name}</span>
                       ) : (
                         <span className="gender-cell">&mdash;</span>
                       )}

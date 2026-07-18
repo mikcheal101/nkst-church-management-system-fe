@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useState, useMemo, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
-import { useChurches, useCreateChurch, useUpdateChurch, useDeleteChurch, useAllChurches } from '../hooks/useChurches'
+import { useChurches, useCreateChurch, useUpdateChurch, useDeleteChurch, useAllChurches, useChurchesAdminStatus } from '../hooks/useChurches'
+import { useAuth } from '../context/AuthContext'
 import { SearchableSelect } from '../shared/components'
 import ConfirmDialog from '../shared/components/ConfirmDialog'
 import type { Church, ChurchRequest } from '../services/api'
@@ -45,6 +46,9 @@ const IconChevronDown = () => (
 )
 const IconCheck = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+)
+const IconShield = () => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
 )
 
 const PAGE_SIZE = 12
@@ -105,6 +109,12 @@ function SelectFilter({ value, onChange, options }: {
 export default function Churches() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const allPerms = (user?.permissions ?? []).map((p) => p.toLowerCase())
+  const canCreate = allPerms.includes('can_create_church')
+  const canUpdate = allPerms.includes('can_update_church')
+  const canDelete = allPerms.includes('can_delete_church')
+  const canRead = allPerms.includes('can_read_church')
   const [page, setPage] = useState(0)
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('')
@@ -124,6 +134,9 @@ export default function Churches() {
   const totalElements = data?.totalElements ?? 0
   const totalPages = data?.totalPages ?? 0
   const allChurches = allData?.content ?? []
+
+  const churchIds = useMemo(() => churches.map((c) => c.id), [churches])
+  const adminStatusMap = useChurchesAdminStatus(churchIds)
 
   function openCreate() {
     setEditTarget(null); setForm(emptyForm); setShowForm(true)
@@ -199,9 +212,11 @@ export default function Churches() {
           <h2 className="page-title">{t('churches.title')}</h2>
           <p className="page-subtitle">{t('churches.description')}</p>
         </div>
-        <button className="btn btn-create" onClick={openCreate}>
-          <IconPlus /> {t('churches.createChurch')}
-        </button>
+        {canCreate && (
+          <button className="btn btn-create" onClick={openCreate}>
+            <IconPlus /> {t('churches.createChurch')}
+          </button>
+        )}
       </div>
 
       <div style={{
@@ -352,8 +367,20 @@ export default function Churches() {
                       {(church.name || '')[0] || '?'}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: '0.9375rem', fontWeight: 600, color: 'var(--color-text)', marginBottom: '0.125rem' }}>
-                        {church.name}
+                      <div style={{ fontSize: '0.9375rem', fontWeight: 600, color: 'var(--color-text)', marginBottom: '0.125rem', display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{church.name}</span>
+                        {adminStatusMap.get(church.id) && (
+                          <span style={{
+                            display: 'inline-flex', alignItems: 'center', gap: '0.1875rem',
+                            padding: '0.0625rem 0.375rem', borderRadius: 999,
+                            fontSize: '0.5625rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.03em',
+                            background: 'color-mix(in srgb, var(--color-accent) 12%, transparent)',
+                            color: 'var(--color-accent)',
+                            flexShrink: 0,
+                          }}>
+                            <IconShield /> Admin
+                          </span>
+                        )}
                       </div>
                       {church.address && (
                         <div style={{
@@ -421,48 +448,54 @@ export default function Churches() {
                       </span>
                     )}
                     <div style={{ marginLeft: 'auto', display: 'flex', gap: '0.125rem' }}>
-                      <button
-                        style={{
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          width: 28, height: 28, border: 'none', borderRadius: 6,
-                          background: 'transparent', color: 'var(--color-text-muted)',
-                          cursor: 'pointer', transition: 'background 0.12s, color 0.12s',
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--color-bg)'; e.currentTarget.style.color = 'var(--color-text)' }}
-                        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--color-text-muted)' }}
-                        onClick={(e) => { e.stopPropagation(); navigate(`/churches/${church.id}`) }}
-                        title="View"
-                      >
-                        <IconEye />
-                      </button>
-                      <button
-                        style={{
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          width: 28, height: 28, border: 'none', borderRadius: 6,
-                          background: 'transparent', color: 'var(--color-text-muted)',
-                          cursor: 'pointer', transition: 'background 0.12s, color 0.12s',
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--color-bg)'; e.currentTarget.style.color = 'var(--color-text)' }}
-                        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--color-text-muted)' }}
-                        onClick={(e) => { e.stopPropagation(); openEdit(church) }}
-                        title="Edit"
-                      >
-                        <IconEdit />
-                      </button>
-                      <button
-                        style={{
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          width: 28, height: 28, border: 'none', borderRadius: 6,
-                          background: 'transparent', color: 'var(--color-text-muted)',
-                          cursor: 'pointer', transition: 'background 0.12s, color 0.12s',
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.background = 'color-mix(in srgb, var(--color-error) 10%, transparent)'; e.currentTarget.style.color = 'var(--color-error)' }}
-                        onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--color-text-muted)' }}
-                        onClick={(e) => { e.stopPropagation(); setDeleteTarget(church) }}
-                        title="Delete"
-                      >
-                        <IconTrash />
-                      </button>
+                      {canRead && (
+                        <button
+                          style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            width: 28, height: 28, border: 'none', borderRadius: 6,
+                            background: 'transparent', color: 'var(--color-text-muted)',
+                            cursor: 'pointer', transition: 'background 0.12s, color 0.12s',
+                          }}
+                          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--color-bg)'; e.currentTarget.style.color = 'var(--color-text)' }}
+                          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--color-text-muted)' }}
+                          onClick={(e) => { e.stopPropagation(); navigate(`/churches/${church.id}`) }}
+                          title="View"
+                        >
+                          <IconEye />
+                        </button>
+                      )}
+                      {canUpdate && (
+                        <button
+                          style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            width: 28, height: 28, border: 'none', borderRadius: 6,
+                            background: 'transparent', color: 'var(--color-text-muted)',
+                            cursor: 'pointer', transition: 'background 0.12s, color 0.12s',
+                          }}
+                          onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--color-bg)'; e.currentTarget.style.color = 'var(--color-text)' }}
+                          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--color-text-muted)' }}
+                          onClick={(e) => { e.stopPropagation(); openEdit(church) }}
+                          title="Edit"
+                        >
+                          <IconEdit />
+                        </button>
+                      )}
+                      {canDelete && (
+                        <button
+                          style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            width: 28, height: 28, border: 'none', borderRadius: 6,
+                            background: 'transparent', color: 'var(--color-text-muted)',
+                            cursor: 'pointer', transition: 'background 0.12s, color 0.12s',
+                          }}
+                          onMouseEnter={(e) => { e.currentTarget.style.background = 'color-mix(in srgb, var(--color-error) 10%, transparent)'; e.currentTarget.style.color = 'var(--color-error)' }}
+                          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--color-text-muted)' }}
+                          onClick={(e) => { e.stopPropagation(); setDeleteTarget(church) }}
+                          title="Delete"
+                        >
+                          <IconTrash />
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -519,16 +552,13 @@ export default function Churches() {
                     </div>
                     <div className="mf-field full">
                       <label className="mf-label">{t('churches.parentChurch')}</label>
-                      <div style={{ position: 'relative' }}>
-                        <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', display: 'flex', pointerEvents: 'none', zIndex: 1 }}><IconHierarchy /></span>
-                        <SearchableSelect
-                          options={allChurches.map((c) => ({ id: c.id, label: c.name }))}
-                          value={form.parentChurchId}
-                          onChange={(id) => setForm((prev) => ({ ...prev, parentChurchId: id }))}
-                          placeholder="Search parent church..."
-                          excludeIds={editTarget ? new Set([editTarget.id]) : undefined}
-                        />
-                      </div>
+                      <SearchableSelect
+                        options={allChurches.map((c) => ({ id: c.id, label: c.name }))}
+                        value={form.parentChurchId}
+                        onChange={(id) => setForm((prev) => ({ ...prev, parentChurchId: id }))}
+                        placeholder="Search parent church..."
+                        excludeIds={editTarget ? new Set([editTarget.id]) : undefined}
+                      />
                     </div>
                   </div>
                 </div>

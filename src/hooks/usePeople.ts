@@ -33,10 +33,10 @@ export function useChurchMembers(churchId: number | null) {
   })
 }
 
-export function usePerson(id: string | undefined) {
+export function usePerson(id: string | number | undefined) {
   return useQuery<Person>({
     queryKey: ['person', id],
-    queryFn: () => unwrap(peopleApi.get(id!)),
+    queryFn: () => unwrap(peopleApi.get(String(id))),
     enabled: !!id,
   })
 }
@@ -52,7 +52,7 @@ export function useCreatePerson() {
 export function useUpdatePerson() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<Person> }) => unwrap(peopleApi.update(id, data)),
+    mutationFn: ({ id, data }: { id: string | number; data: Partial<Person> }) => unwrap(peopleApi.update(String(id), data)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['people'] }),
   })
 }
@@ -60,7 +60,7 @@ export function useUpdatePerson() {
 export function useDeletePerson() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => unwrap(peopleApi.delete(id)),
+    mutationFn: (id: string | number) => unwrap(peopleApi.delete(String(id))),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['people'] }),
   })
 }
@@ -115,27 +115,19 @@ export function useEldersList() {
   })
 }
 
-export function useElder(id: string | undefined) {
+export function useElder(churchId: number | undefined, id: string | undefined) {
   return useQuery<Person>({
-    queryKey: ['elder', id],
-    queryFn: () => unwrap(eldersApi.get(id!)),
-    enabled: !!id,
+    queryKey: ['elder', churchId, id],
+    queryFn: () => unwrap(eldersApi.get(churchId!, id!)),
+    enabled: !!churchId && !!id,
   })
 }
 
 export function useCreateElder() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: Partial<Person>) => unwrap(eldersApi.create(data)),
+    mutationFn: (data: { memberId: number }) => unwrap(eldersApi.create(data)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['elders'] }),
-  })
-}
-
-export function useUpdateElder() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<Person> }) => unwrap(eldersApi.update(id, data)),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['elders'] }); qc.invalidateQueries({ queryKey: ['elder'] }) },
   })
 }
 
@@ -185,5 +177,15 @@ export function useDeleteDeacon() {
   return useMutation({
     mutationFn: (id: string) => unwrap(deaconsApi.delete(id)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['deacons'] }),
+  })
+}
+
+// ─── Church Admin ───
+
+export function useMakeChurchAdmin() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string | number) => unwrap(peopleApi.makeChurchAdmin(String(id))),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['people'] }),
   })
 }

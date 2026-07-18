@@ -419,7 +419,7 @@ export interface BaptismRecordDTO {
 }
 
 export interface Person {
-  id: string
+  id: number
   tel?: string
   firstName: string
   middleName?: string
@@ -430,8 +430,6 @@ export interface Person {
   baptised?: boolean
   baptismRecord?: BaptismRecordDTO
   church?: Church
-  churchId?: string
-  churchName?: string
   position?: string
   pastorRoleId?: number
   dateOfBirth?: string
@@ -440,8 +438,7 @@ export interface Person {
   userId?: string
   email?: string
   phoneNumber?: string
-  isBaptized?: boolean
-  isCommunicant?: boolean
+  admin?: boolean
 }
 
 export const peopleApi = {
@@ -470,6 +467,12 @@ export const peopleApi = {
   },
   delete(id: string) {
     return request(`/api/v1/members/${id}`, { method: 'DELETE' }, PEOPLE_API_BASE)
+  },
+  makeChurchAdmin(id: string) {
+    return request<boolean>(`/api/v1/church-admin/${id}`, { method: 'PUT' }, PEOPLE_API_BASE)
+  },
+  hasChurchAdmin(churchId: number) {
+    return request<boolean>(`/api/v1/church-admin/${churchId}`, {}, PEOPLE_API_BASE)
   },
 }
 
@@ -521,16 +524,15 @@ interface SpringPage<T> {
 
 function mapPastorToPerson(p: PastorResponse): Person {
   return {
-    id: String(p.id), userId: '',
+    id: p.id,
+    userId: '',
     firstName: p.firstName, middleName: p.middleName, lastName: p.lastName,
-    dateOfBirth: '', address: '', isBaptized: false, isCommunicant: false,
+    dateOfBirth: '', address: '',
     gender: p.gender === 'M' ? 'Male' : p.gender === 'F' ? 'Female' : (p.gender || ''),
     phoneNumber: p.tel || '', email: p.emailAddress,
-    churchId: p.church ? String(p.church.id) : '',
-    churchName: p.church?.name || '',
+    church: p.church ? { id: p.church.id, name: p.church.name, address: '' } : undefined,
     position: p.pastorRole?.name || '',
     pastorRoleId: p.pastorRole?.id,
-    // New fields
     tel: p.tel || '',
     emailAddress: p.emailAddress,
     isBaptised: false,
@@ -539,16 +541,15 @@ function mapPastorToPerson(p: PastorResponse): Person {
 
 function mapElderToPerson(p: ElderResponse): Person {
   return {
-    id: String(p.id), userId: '',
+    id: p.id,
+    userId: '',
     firstName: p.firstName, middleName: p.middleName, lastName: p.lastName,
-    dateOfBirth: '', address: '', isBaptized: false, isCommunicant: false,
+    dateOfBirth: '', address: '',
     gender: p.gender === 'M' ? 'Male' : p.gender === 'F' ? 'Female' : (p.gender || ''),
     phoneNumber: p.tel || '', email: p.emailAddress,
-    churchId: p.church ? String(p.church.id) : '',
-    churchName: p.church?.name || '',
+    church: p.church ? { id: p.church.id, name: p.church.name, address: '' } : undefined,
     position: p.pastorRole?.name || '',
     pastorRoleId: p.pastorRole?.id,
-    // New fields
     tel: p.tel || '',
     emailAddress: p.emailAddress,
     isBaptised: false,
@@ -557,16 +558,15 @@ function mapElderToPerson(p: ElderResponse): Person {
 
 function mapDeaconToPerson(p: DeaconResponse): Person {
   return {
-    id: String(p.id), userId: '',
+    id: p.id,
+    userId: '',
     firstName: p.firstName, middleName: p.middleName, lastName: p.lastName,
-    dateOfBirth: '', address: '', isBaptized: false, isCommunicant: false,
+    dateOfBirth: '', address: '',
     gender: p.gender === 'M' ? 'Male' : p.gender === 'F' ? 'Female' : (p.gender || ''),
     phoneNumber: p.tel || '', email: p.emailAddress,
-    churchId: p.church ? String(p.church.id) : '',
-    churchName: p.church?.name || '',
+    church: p.church ? { id: p.church.id, name: p.church.name, address: '' } : undefined,
     position: p.pastorRole?.name || '',
     pastorRoleId: p.pastorRole?.id,
-    // New fields
     tel: p.tel || '',
     emailAddress: p.emailAddress,
     isBaptised: false,
@@ -579,7 +579,7 @@ function toPersonRequest(data: Partial<Person> & { pastorRoleId?: number }): Rec
     emailAddress: data.email || data.emailAddress,
     pastorRoleId: data.pastorRoleId ?? undefined,
     tel: data.phoneNumber || data.tel,
-    churchId: data.churchId ? Number(data.churchId) : null,
+    churchId: data.church?.id ? Number(data.church.id) : null,
     gender: data.gender === 'Male' ? 'M' : data.gender === 'Female' ? 'F' : data.gender || undefined,
   }
 }
@@ -601,11 +601,22 @@ export const pastorsApi = {
 // ─── Elders ───
 
 export const eldersApi = {
-  async list() { const res = await request<SpringPage<ElderResponse>>('/api/v1/elders', {}, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: (res.data?.content || []).map(mapElderToPerson) } },
-  async get(id: string) { const res = await request<ElderResponse>(`/api/v1/elders/${id}`, {}, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: res.data ? mapElderToPerson(res.data) : undefined } },
-  async create(data: Partial<Person>) { const body = JSON.stringify(toPersonRequest(data)); const res = await request<ElderResponse>('/api/v1/elders', { method: 'POST', body }, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: res.data ? mapElderToPerson(res.data) : undefined } },
-  async update(id: string, data: Partial<Person>) { const body = JSON.stringify(toPersonRequest(data)); const res = await request<ElderResponse>(`/api/v1/elders/${id}`, { method: 'PUT', body }, CHURCH_API_BASE); return res.error ? { error: res.error } : { data: res.data ? mapElderToPerson(res.data) : undefined } },
-  async delete(id: string) { return request(`/api/v1/elders/${id}`, { method: 'DELETE' }, CHURCH_API_BASE) },
+  async list() {
+    const res = await request<SpringPage<ElderResponse>>('/api/v1/elders', {}, CHURCH_API_BASE)
+    return res.error ? { error: res.error } : { data: (res.data?.content || []).map(mapElderToPerson) }
+  },
+  async get(churchId: number, id: string) {
+    const res = await request<ElderResponse>(`/api/v1/elders/${churchId}/${id}`, {}, CHURCH_API_BASE)
+    return res.error ? { error: res.error } : { data: res.data ? mapElderToPerson(res.data) : undefined }
+  },
+  async create(data: { memberId: number }) {
+    const body = JSON.stringify({ memberId: data.memberId })
+    const res = await request<ElderResponse>('/api/v1/elders', { method: 'POST', body }, CHURCH_API_BASE)
+    return res.error ? { error: res.error } : { data: res.data ? mapElderToPerson(res.data) : undefined }
+  },
+  async delete(id: string) {
+    return request(`/api/v1/elders/${id}`, { method: 'DELETE' }, CHURCH_API_BASE)
+  },
 }
 
 // ─── Deacons ───

@@ -188,7 +188,7 @@ function AssignPersonModal({
   const [results, setResults] = useState<Person[]>([])
   const [searched, setSearched] = useState(false)
   const [searching, setSearching] = useState(false)
-  const [assigning, setAssigning] = useState<string | null>(null)
+  const [assigning, setAssigning] = useState<number | null>(null)
   const [page, setPage] = useState(0)
 
   function setFilter(field: string, value: string) {
@@ -279,8 +279,8 @@ function AssignPersonModal({
                     <td>{p.email || '—'}</td>
                     <td>{p.phoneNumber || '—'}</td>
                     <td className="st-actions-td">
-                      <button className="btn btn-primary btn-sm" onClick={() => handleAssign(p)} disabled={assigning === p.userId}>
-                        {assigning === p.userId ? '…' : <><IconUserPlus /> Assign</>}
+                      <button className="btn btn-primary btn-sm" onClick={() => handleAssign(p)} disabled={assigning === p.id}>
+                        {assigning === p.id ? '…' : <><IconUserPlus /> Assign</>}
                       </button>
                     </td>
                   </tr>
@@ -389,11 +389,11 @@ export default function ChurchDetail() {
 
   const { data: church, isLoading: churchLoading } = useChurch(churchId)
   const { data: subChurches = [] } = useSubChurches(churchId)
-  console.log('subChurches in ChurchDetail:', subChurches); // debug log
   const updateMut = useUpdateChurch()
 
   const { data: membersPage } = useChurchMembers(churchId)
   const membersList = membersPage?.content ?? []
+  const churchAdmin = useMemo(() => membersList.find((m) => m.admin), [membersList])
 
   const [assignTarget, setAssignTarget] = useState<PositionKey | null>(null)
   const [editHolder, setEditHolder] = useState<{ holder: PositionHolder; key: PositionKey } | null>(null)
@@ -537,12 +537,26 @@ export default function ChurchDetail() {
         <div className="cd-hero-top">
           <h1 className="cd-hero-title">{c.name}</h1>
           <span className="cd-hero-badge">#{c.id}</span>
+          {churchAdmin && (
+            <span className="cd-hero-admin-badge">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              Admin: {churchAdmin.firstName} {churchAdmin.lastName}
+            </span>
+          )}
         </div>
         <p className="cd-hero-address">{c.address}</p>
         <div className="cd-hero-meta">
           <div className="cd-hero-meta-item">
             <span className="cd-hero-meta-label">Parent Church</span>
             <span className="cd-hero-meta-value">{parentName()}</span>
+          </div>
+          <div className="cd-hero-meta-item">
+            <span className="cd-hero-meta-label">Members</span>
+            <span className="cd-hero-meta-value">{membersList.length}</span>
+          </div>
+          <div className="cd-hero-meta-item">
+            <span className="cd-hero-meta-label">Sub Churches</span>
+            <span className="cd-hero-meta-value">{subChurches.length}</span>
           </div>
         </div>
       </header>

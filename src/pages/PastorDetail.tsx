@@ -101,7 +101,7 @@ export default function PastorDetail() {
     if (!pastor) return
     setEditForm({
       pastorRoleId: pastor.pastorRoleId ?? '',
-      churchId: pastor.churchId ? Number(pastor.churchId) : '',
+      churchId: pastor.church?.id ? Number(pastor.church.id) : '',
       memberId: Number(pastor.id),
     })
     setMemberSearch(`${pastor.firstName} ${pastor.lastName}`)
@@ -121,7 +121,7 @@ export default function PastorDetail() {
       if (!payload.pastorRoleId) { toast.error('Pastor role is required'); return }
       if (!payload.churchId) { toast.error('Church is required'); return }
       await updateMut.mutateAsync({
-        id: pastor.id,
+        id: String(pastor.id),
         data: payload as { memberId: number; pastorRoleId: number; churchId: number },
       })
       toast.success('Pastor updated')
@@ -135,7 +135,7 @@ export default function PastorDetail() {
   async function handleDelete() {
     if (!pastor) return
     try {
-      await deleteMut.mutateAsync(pastor.id)
+      await deleteMut.mutateAsync(String(pastor.id))
       toast.success('Pastor deleted')
       navigate('/pastors', { replace: true })
     } catch (err) {
@@ -235,7 +235,7 @@ export default function PastorDetail() {
             <div className="pd-grid-icon"><IconChurch /></div>
             <div>
               <div className="cd-hero-meta-label">Church</div>
-              <div className="cd-hero-meta-value">{pastor.churchName || '—'}</div>
+              <div className="cd-hero-meta-value">{pastor.church?.name || '—'}</div>
             </div>
           </div>
         </div>
