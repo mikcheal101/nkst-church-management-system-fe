@@ -252,7 +252,7 @@ function AddElderModal({ onClose, onAdded }: { onClose: () => void; onAdded: () 
     if (!search.trim()) return
     setSearching(true)
     try {
-      const data = await unwrap(peopleApi.list({ search: search.trim(), baptised: 'true' }))
+      const data = await unwrap(peopleApi.search(search.trim()))
       const list = 'content' in data ? data.content : data
       setResults(list)
       setSearched(true)

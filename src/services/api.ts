@@ -456,6 +456,13 @@ export const peopleApi = {
     const query = qs.toString() ? `?${qs.toString()}` : ''
     return request<PageResponse<Person>>(`/api/v1/members${query}`, {}, PEOPLE_API_BASE)
   },
+  search(query: string, page?: number, size?: number) {
+    const qs = new URLSearchParams()
+    qs.set('query', query)
+    if (page !== undefined) qs.set('page', page.toString())
+    if (size !== undefined) qs.set('size', size.toString())
+    return request<PageResponse<Person>>(`/api/v1/members/search?${qs.toString()}`, {}, PEOPLE_API_BASE)
+  },
   get(id: string) {
     return request<Person>(`/api/v1/members/${id}`, {}, PEOPLE_API_BASE)
   },
