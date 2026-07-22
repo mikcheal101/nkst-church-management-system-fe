@@ -30,7 +30,14 @@ describe('useChurches', () => {
     const { result } = renderHook(() => useChurches(0, 10), { wrapper: createWrapper() })
     await waitFor(() => expect(result.current.isLoading).toBe(false))
     expect(result.current.data?.content).toHaveLength(1)
-    expect(churchApi.list).toHaveBeenCalledWith(0, 10)
+    expect(churchApi.list).toHaveBeenCalledWith(0, 10, undefined, undefined)
+  })
+
+  it('passes search and sort params', async () => {
+    vi.mocked(churchApi.list).mockResolvedValueOnce({ data: { content: [{ id: 1, name: 'Main' }], totalPages: 1, totalElements: 1, number: 0, size: 10, last: true, first: true, empty: false } })
+    const { result } = renderHook(() => useChurches(0, 10, 'test', 'name,asc'), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(churchApi.list).toHaveBeenCalledWith(0, 10, 'test', 'name,asc')
   })
 
   it('uses placeholderData to keep previous data', async () => {
