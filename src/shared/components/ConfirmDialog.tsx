@@ -24,7 +24,7 @@ export default function ConfirmDialog({ open, title, message, onConfirm, onCance
           <button className="btn btn-secondary" onClick={onCancel} disabled={loading}>{cancelLabel || t('common.cancel')}</button>
           <button className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} onClick={onConfirm} disabled={loading}>
             {loading && <span className="mf-spinner" style={{ marginRight: '0.375rem' }} />}
-            {loading ? 'Deleting...' : (confirmLabel || t('common.confirm'))}
+            {loading ? `${confirmLabel || t('common.confirm')}...` : (confirmLabel || t('common.confirm'))}
           </button>
         </div>
       </div>

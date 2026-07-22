@@ -182,8 +182,8 @@ describe('request()', () => {
     expect(localStorage.getItem('accessToken')).toBe('new-token')
   })
 
-  it('redirects to login when refresh fails on 401', async () => {
-    localStorage.setItem('accessToken', 'expired-token')
+  it('redirects to login when refresh fails on 401 (no existing token)', async () => {
+    localStorage.removeItem('accessToken')
     localStorage.removeItem('refreshToken')
 
     mockFetch.mockResolvedValueOnce(mockResponse({
@@ -202,6 +202,31 @@ describe('request()', () => {
 
     expect(result.error).toMatch(/Session expired/)
     expect(window.location.href).toBe('/login')
+  })
+
+  it('redirects to dashboard when refresh fails on 401 with existing token', async () => {
+    vi.useFakeTimers()
+    localStorage.setItem('accessToken', 'expired-token')
+    localStorage.removeItem('refreshToken')
+
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: false, status: 401,
+      text: () => Promise.resolve(JSON.stringify({ message: 'Unauthorized' })),
+      json: () => Promise.resolve({ message: 'Unauthorized' }),
+    }))
+
+    const originalLocation = window.location
+    // @ts-expect-error
+    delete window.location
+    window.location = { ...originalLocation, href: '' }
+
+    const api = await getApi()
+    const result = await api.rolesApi.list()
+
+    expect(result.error).toMatch(/Session expired/)
+    vi.advanceTimersByTime(150)
+    expect(window.location.href).toBe('/dashboard')
+    vi.useRealTimers()
   })
 
   it('skips 401 handling for auth refresh endpoint', async () => {
@@ -472,7 +497,7 @@ describe('peopleApi', () => {
     }))
     const api = await getApi()
     await api.peopleApi.list()
-    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/people', expect.any(Object))
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/members', expect.any(Object))
   })
 
   it('list with churchId param', async () => {
@@ -483,7 +508,18 @@ describe('peopleApi', () => {
     }))
     const api = await getApi()
     await api.peopleApi.list({ churchId: 'church-1' })
-    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/people?churchId=church-1', expect.any(Object))
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/members/church-members/church-1', expect.any(Object))
+  })
+
+  it('list with search and sort params', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: true, status: 200,
+      text: () => Promise.resolve(JSON.stringify({ data: [] })),
+      json: () => Promise.resolve({ data: [] }),
+    }))
+    const api = await getApi()
+    await api.peopleApi.list({ search: 'john', sort: 'name,asc', page: 1, size: 5, position: 'pastor', baptised: 'true' })
+    expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('/api/v1/members?'), expect.any(Object))
   })
 
   it('get fetches a person', async () => {
@@ -505,14 +541,14 @@ describe('peopleApi', () => {
     }))
     const api = await getApi()
     await api.peopleApi.create({ firstName: 'John' })
-    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/people', expect.objectContaining({ method: 'POST' }))
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/members', expect.objectContaining({ method: 'POST' }))
   })
 
   it('update sends PUT', async () => {
     mockFetch.mockResolvedValueOnce(mockResponse({ ok: true, status: 200, text: () => Promise.resolve('{}'), json: () => Promise.resolve({}) }))
     const api = await getApi()
     await api.peopleApi.update('p1', { firstName: 'Jane' })
-    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/people/p1', expect.objectContaining({ method: 'PUT' }))
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/members/p1', expect.objectContaining({ method: 'PUT' }))
   })
 
   it('delete sends DELETE', async () => {
@@ -520,6 +556,31 @@ describe('peopleApi', () => {
     const api = await getApi()
     const result = await api.peopleApi.delete('p1')
     expect(result.data).toBeUndefined()
+  })
+
+  it('search sends GET with query', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: true, status: 200,
+      text: () => Promise.resolve(JSON.stringify({ data: [] })),
+      json: () => Promise.resolve({ data: [] }),
+    }))
+    const api = await getApi()
+    await api.peopleApi.search('john', 0, 10)
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/members/search?query=john&page=0&size=10', expect.any(Object))
+  })
+
+  it('makeChurchAdmin sends PUT', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ data: true })), json: () => Promise.resolve({ data: true }) }))
+    const api = await getApi()
+    await api.peopleApi.makeChurchAdmin('p1')
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/church-admin/p1', expect.objectContaining({ method: 'PUT' }))
+  })
+
+  it('hasChurchAdmin sends GET', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify({ data: false })), json: () => Promise.resolve({ data: false }) }))
+    const api = await getApi()
+    await api.peopleApi.hasChurchAdmin(1)
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/church-admin/1', expect.any(Object))
   })
 })
 
@@ -938,6 +999,7 @@ describe('401 retry edge cases', () => {
   })
 
   it('handles network error during token refresh', async () => {
+    vi.useFakeTimers()
     localStorage.setItem('accessToken', 'expired')
     localStorage.setItem('refreshToken', 'good-refresh')
 
@@ -954,6 +1016,273 @@ describe('401 retry edge cases', () => {
     const result = await api.dashboardApi.getCounters()
 
     expect(result.error).toMatch(/Session expired/)
-    expect(window.location.href).toBe('/login')
+    vi.advanceTimersByTime(150)
+    expect(window.location.href).toBe('/dashboard')
+    vi.useRealTimers()
+  })
+})
+
+describe('pastorsApi', () => {
+  const pastorBackend = {
+    id: 1, firstName: 'John', middleName: 'M', lastName: 'Doe',
+    gender: 'M', tel: '123', emailAddress: 'j@d.com',
+    pastorRole: { id: 1, name: 'SENIOR_PASTOR' },
+    church: { id: 10, name: 'Main Church' },
+  }
+
+  it('list returns mapped pastors', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: true, status: 200,
+      text: () => Promise.resolve(JSON.stringify({ data: { content: [pastorBackend], totalPages: 1, totalElements: 1, size: 100, number: 0 } })),
+      json: () => Promise.resolve({ data: { content: [pastorBackend], totalPages: 1, totalElements: 1, size: 100, number: 0 } }),
+    }))
+    const api = await getApi()
+    const result = await api.pastorsApi.list()
+    expect(result.data).toHaveLength(1)
+    expect(result.data![0].firstName).toBe('John')
+    expect(result.data![0].gender).toBe('Male')
+    expect(result.data![0].position).toBe('SENIOR_PASTOR')
+    expect(result.data![0].church?.id).toBe(10)
+    expect(result.data![0].pastorRoleId).toBe(1)
+  })
+
+  it('get returns mapped pastor', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: true, status: 200,
+      text: () => Promise.resolve(JSON.stringify({ data: pastorBackend })),
+      json: () => Promise.resolve({ data: pastorBackend }),
+    }))
+    const api = await getApi()
+    const result = await api.pastorsApi.get('1')
+    expect(result.data?.firstName).toBe('John')
+    expect(result.data?.gender).toBe('Male')
+    expect(result.data?.position).toBe('SENIOR_PASTOR')
+  })
+
+  it('create sends POST and returns mapped pastor', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: true, status: 200,
+      text: () => Promise.resolve(JSON.stringify({ data: pastorBackend })),
+      json: () => Promise.resolve({ data: pastorBackend }),
+    }))
+    const api = await getApi()
+    const result = await api.pastorsApi.create({ memberId: 1, pastorRoleId: 1, churchId: 10 })
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/pastors', expect.objectContaining({ method: 'POST' }))
+    expect(result.data?.firstName).toBe('John')
+  })
+
+  it('update sends PUT and returns mapped pastor', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: true, status: 200,
+      text: () => Promise.resolve(JSON.stringify({ data: pastorBackend })),
+      json: () => Promise.resolve({ data: pastorBackend }),
+    }))
+    const api = await getApi()
+    const result = await api.pastorsApi.update('1', { memberId: 1, pastorRoleId: 2, churchId: 10 })
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/pastors/1', expect.objectContaining({ method: 'PUT' }))
+    expect(result.data?.firstName).toBe('John')
+  })
+
+  it('delete sends DELETE', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({ ok: true, status: 204, text: () => Promise.resolve('') }))
+    const api = await getApi()
+    const result = await api.pastorsApi.delete('1')
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/pastors/1', expect.objectContaining({ method: 'DELETE' }))
+    expect(result.data).toBeUndefined()
+  })
+
+  it('list handles error', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: false, status: 500,
+      text: () => Promise.resolve(JSON.stringify({ message: 'Server error' })),
+      json: () => Promise.resolve({ message: 'Server error' }),
+    }))
+    const api = await getApi()
+    const result = await api.pastorsApi.list()
+    expect(result.error).toBe('Server error')
+    expect(result.data).toBeUndefined()
+  })
+
+  it('get handles error', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: false, status: 404,
+      text: () => Promise.resolve(JSON.stringify({ message: 'Not found' })),
+      json: () => Promise.resolve({ message: 'Not found' }),
+    }))
+    const api = await getApi()
+    const result = await api.pastorsApi.get('999')
+    expect(result.error).toBe('Not found')
+  })
+})
+
+describe('eldersApi', () => {
+  const elderBackend = {
+    id: 2, firstName: 'Jane', lastName: 'Smith',
+    gender: 'F', tel: '456', emailAddress: 'j@s.com',
+    pastorRole: null,
+    church: { id: 10, name: 'Main Church' },
+  }
+
+  it('list returns mapped elders', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: true, status: 200,
+      text: () => Promise.resolve(JSON.stringify({ data: { content: [elderBackend], totalPages: 1, totalElements: 1, size: 100, number: 0 } })),
+      json: () => Promise.resolve({ data: { content: [elderBackend], totalPages: 1, totalElements: 1, size: 100, number: 0 } }),
+    }))
+    const api = await getApi()
+    const result = await api.eldersApi.list()
+    expect(result.data).toHaveLength(1)
+    expect(result.data![0].firstName).toBe('Jane')
+    expect(result.data![0].gender).toBe('Female')
+    expect(result.data![0].church?.id).toBe(10)
+  })
+
+  it('get returns mapped elder with churchId', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: true, status: 200,
+      text: () => Promise.resolve(JSON.stringify({ data: elderBackend })),
+      json: () => Promise.resolve({ data: elderBackend }),
+    }))
+    const api = await getApi()
+    const result = await api.eldersApi.get(10, '2')
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/elders/10/2', expect.any(Object))
+    expect(result.data?.firstName).toBe('Jane')
+    expect(result.data?.gender).toBe('Female')
+    expect(result.data?.church?.name).toBe('Main Church')
+  })
+
+  it('create sends POST and returns mapped elder', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: true, status: 200,
+      text: () => Promise.resolve(JSON.stringify({ data: elderBackend })),
+      json: () => Promise.resolve({ data: elderBackend }),
+    }))
+    const api = await getApi()
+    const result = await api.eldersApi.create({ memberId: 2 })
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/elders', expect.objectContaining({ method: 'POST' }))
+    expect(result.data?.firstName).toBe('Jane')
+  })
+
+  it('delete sends DELETE', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({ ok: true, status: 204, text: () => Promise.resolve('') }))
+    const api = await getApi()
+    const result = await api.eldersApi.delete('2')
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/elders/2', expect.objectContaining({ method: 'DELETE' }))
+    expect(result.data).toBeUndefined()
+  })
+
+  it('list handles error', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: false, status: 500,
+      text: () => Promise.resolve(JSON.stringify({ message: 'Server error' })),
+      json: () => Promise.resolve({ message: 'Server error' }),
+    }))
+    const api = await getApi()
+    const result = await api.eldersApi.list()
+    expect(result.error).toBe('Server error')
+  })
+})
+
+describe('deaconsApi', () => {
+  const deaconBackend = {
+    id: 3, firstName: 'Paul', lastName: 'Baker',
+    gender: 'M', pastorRole: { id: 3, name: 'DEACON' },
+    church: { id: 5, name: 'Branch Church' },
+  }
+
+  it('list returns mapped deacons', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: true, status: 200,
+      text: () => Promise.resolve(JSON.stringify({ data: { content: [deaconBackend], totalPages: 1, totalElements: 1, size: 100, number: 0 } })),
+      json: () => Promise.resolve({ data: { content: [deaconBackend], totalPages: 1, totalElements: 1, size: 100, number: 0 } }),
+    }))
+    const api = await getApi()
+    const result = await api.deaconsApi.list()
+    expect(result.data).toHaveLength(1)
+    expect(result.data![0].firstName).toBe('Paul')
+    expect(result.data![0].gender).toBe('Male')
+    expect(result.data![0].position).toBe('DEACON')
+  })
+
+  it('get returns mapped deacon', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: true, status: 200,
+      text: () => Promise.resolve(JSON.stringify({ data: deaconBackend })),
+      json: () => Promise.resolve({ data: deaconBackend }),
+    }))
+    const api = await getApi()
+    const result = await api.deaconsApi.get('3')
+    expect(result.data?.firstName).toBe('Paul')
+    expect(result.data?.position).toBe('DEACON')
+    expect(result.data?.church?.name).toBe('Branch Church')
+  })
+
+  it('create sends POST and returns mapped deacon', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: true, status: 200,
+      text: () => Promise.resolve(JSON.stringify({ data: deaconBackend })),
+      json: () => Promise.resolve({ data: deaconBackend }),
+    }))
+    const api = await getApi()
+    const result = await api.deaconsApi.create({ firstName: 'Paul' })
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/deacons', expect.objectContaining({ method: 'POST' }))
+    expect(result.data?.firstName).toBe('Paul')
+  })
+
+  it('update sends PUT and returns mapped deacon', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: true, status: 200,
+      text: () => Promise.resolve(JSON.stringify({ data: deaconBackend })),
+      json: () => Promise.resolve({ data: deaconBackend }),
+    }))
+    const api = await getApi()
+    const result = await api.deaconsApi.update('3', { firstName: 'Paul' })
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/deacons/3', expect.objectContaining({ method: 'PUT' }))
+    expect(result.data?.firstName).toBe('Paul')
+  })
+
+  it('delete sends DELETE', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({ ok: true, status: 204, text: () => Promise.resolve('') }))
+    const api = await getApi()
+    const result = await api.deaconsApi.delete('3')
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/deacons/3', expect.objectContaining({ method: 'DELETE' }))
+    expect(result.data).toBeUndefined()
+  })
+
+  it('list handles error', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: false, status: 500,
+      text: () => Promise.resolve(JSON.stringify({ message: 'Server error' })),
+      json: () => Promise.resolve({ message: 'Server error' }),
+    }))
+    const api = await getApi()
+    const result = await api.deaconsApi.list()
+    expect(result.error).toBe('Server error')
+  })
+})
+
+describe('pastorRolesApi', () => {
+  it('list returns roles', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: true, status: 200,
+      text: () => Promise.resolve(JSON.stringify({ data: { content: [{ id: 1, name: 'SENIOR_PASTOR' }, { id: 2, name: 'ASSOCIATE_PASTOR' }], totalPages: 1, totalElements: 2, size: 100, number: 0 } })),
+      json: () => Promise.resolve({ data: { content: [{ id: 1, name: 'SENIOR_PASTOR' }, { id: 2, name: 'ASSOCIATE_PASTOR' }], totalPages: 1, totalElements: 2, size: 100, number: 0 } }),
+    }))
+    const api = await getApi()
+    const result = await api.pastorRolesApi.list()
+    expect(result.data).toHaveLength(2)
+    expect(result.data![0].name).toBe('SENIOR_PASTOR')
+  })
+
+  it('get returns single role', async () => {
+    mockFetch.mockResolvedValueOnce(mockResponse({
+      ok: true, status: 200,
+      text: () => Promise.resolve(JSON.stringify({ data: { id: 1, name: 'SENIOR_PASTOR' } })),
+      json: () => Promise.resolve({ data: { id: 1, name: 'SENIOR_PASTOR' } }),
+    }))
+    const api = await getApi()
+    const result = await api.pastorRolesApi.get(1)
+    expect(result.data?.id).toBe(1)
+    expect(result.data?.name).toBe('SENIOR_PASTOR')
   })
 })
