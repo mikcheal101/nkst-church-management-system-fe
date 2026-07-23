@@ -130,4 +130,22 @@ describe('SearchableSelect', () => {
     expect(screen.queryByText('Apple')).not.toBeInTheDocument()
     expect(input).toHaveValue('')
   })
+
+  it('closes dropdown when clicking outside', () => {
+    render(<SearchableSelect {...defaultProps} />)
+    const input = screen.getByPlaceholderText('Select fruit...')
+    fireEvent.focus(input)
+    expect(screen.getByText('Apple')).toBeInTheDocument()
+    fireEvent.mouseDown(document.body)
+    expect(screen.queryByText('Apple')).not.toBeInTheDocument()
+  })
+
+  it('calls preventDefault on option mouseDown to keep focus', () => {
+    const onChange = vi.fn()
+    render(<SearchableSelect {...defaultProps} onChange={onChange} />)
+    const input = screen.getByPlaceholderText('Select fruit...')
+    fireEvent.focus(input)
+    fireEvent.mouseDown(screen.getByText('Banana'))
+    expect(screen.getByText('Apple')).toBeInTheDocument()
+  })
 })

@@ -612,8 +612,8 @@ export const eldersApi = {
     const res = await request<SpringPage<ElderResponse>>('/api/v1/elders', {}, CHURCH_API_BASE)
     return res.error ? { error: res.error } : { data: (res.data?.content || []).map(mapElderToPerson) }
   },
-  async get(churchId: number, id: string) {
-    const res = await request<ElderResponse>(`/api/v1/elders/${churchId}/${id}`, {}, CHURCH_API_BASE)
+  async get(id: string) {
+    const res = await request<ElderResponse>(`/api/v1/elders/${id}`, {}, CHURCH_API_BASE)
     return res.error ? { error: res.error } : { data: res.data ? mapElderToPerson(res.data) : undefined }
   },
   async create(data: { memberId: number }) {

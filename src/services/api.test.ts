@@ -1137,15 +1137,15 @@ describe('eldersApi', () => {
     expect(result.data![0].church?.id).toBe(10)
   })
 
-  it('get returns mapped elder with churchId', async () => {
+  it('get returns mapped elder by id', async () => {
     mockFetch.mockResolvedValueOnce(mockResponse({
       ok: true, status: 200,
       text: () => Promise.resolve(JSON.stringify({ data: elderBackend })),
       json: () => Promise.resolve({ data: elderBackend }),
     }))
     const api = await getApi()
-    const result = await api.eldersApi.get(10, '2')
-    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/elders/10/2', expect.any(Object))
+    const result = await api.eldersApi.get('2')
+    expect(mockFetch).toHaveBeenCalledWith('http://localhost:82/api/v1/elders/2', expect.any(Object))
     expect(result.data?.firstName).toBe('Jane')
     expect(result.data?.gender).toBe('Female')
     expect(result.data?.church?.name).toBe('Main Church')

@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
 import { usePerson, useUpdatePerson, useDeletePerson, useMakeChurchAdmin } from '../hooks/usePeople'
+import { useElder, useDeleteElder } from '../hooks/usePeople'
+import { useDeacon, useDeleteDeacon } from '../hooks/usePeople'
 import { useAllChurches } from '../hooks/useChurches'
 import type { Person } from '../services/api'
 import ConfirmDialog from '../shared/components/ConfirmDialog'
@@ -147,10 +149,23 @@ export default function PersonDetail() {
   const { t } = useTranslation()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
 
-  const { data: person, isLoading } = usePerson(id)
+  const isElder = pathname.startsWith('/elders')
+  const isDeacon = pathname.startsWith('/deacons')
+  const listPath = isElder ? '/elders' : isDeacon ? '/deacons' : '/members'
+
+  const memberResult = usePerson(isElder || isDeacon ? undefined : id)
+  const elderResult = useElder(isElder ? id : undefined)
+  const deaconResult = useDeacon(isDeacon ? id : undefined)
+
+  const { data: person, isLoading } = isElder ? elderResult : isDeacon ? deaconResult : memberResult
+
   const updateMut = useUpdatePerson()
-  const deleteMut = useDeletePerson()
+  const deleteMemberMut = useDeletePerson()
+  const deleteElderMut = useDeleteElder()
+  const deleteDeaconMut = useDeleteDeacon()
+  const deleteMut = isElder ? deleteElderMut : isDeacon ? deleteDeaconMut : deleteMemberMut
   const makeChurchAdminMut = useMakeChurchAdmin()
 
   const { data: churchesData } = useAllChurches()
@@ -201,8 +216,8 @@ export default function PersonDetail() {
           <p style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)', marginBottom: '1.25rem' }}>
             This member may have been removed or the link is incorrect.
           </p>
-          <button className="btn btn-outline" onClick={() => navigate('/members')}>
-            <IconArrowLeft /> Back to Members
+          <button className="btn btn-outline" onClick={() => navigate(listPath)}>
+            <IconArrowLeft /> Back
           </button>
         </div>
       </div>
@@ -276,9 +291,9 @@ export default function PersonDetail() {
   async function handleDelete() {
     if (!person) return
     try {
-      await deleteMut.mutateAsync(person.id)
-      toast.success('Member deleted')
-      navigate('/members', { replace: true })
+      await deleteMut.mutateAsync(isElder || isDeacon ? String(person.id) : person.id)
+      toast.success(isElder ? 'Elder deleted' : isDeacon ? 'Deacon deleted' : 'Member deleted')
+      navigate(listPath, { replace: true })
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to delete')
     }
@@ -298,9 +313,9 @@ export default function PersonDetail() {
             fontWeight: 500, cursor: 'pointer',
             display: 'inline-flex', alignItems: 'center', gap: '0.25rem',
           }}
-          onClick={() => navigate('/members')}
+          onClick={() => navigate(listPath)}
         >
-          <IconArrowLeft /> Members
+          <IconArrowLeft /> {isElder ? 'Elders' : isDeacon ? 'Deacons' : 'Members'}
         </button>
         <span style={{ color: 'var(--color-text-muted)' }}>/</span>
         <span style={{ color: 'var(--color-text-secondary)', fontWeight: 500 }}>{fullName}</span>

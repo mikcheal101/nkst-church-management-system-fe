@@ -115,11 +115,11 @@ export function useEldersList() {
   })
 }
 
-export function useElder(churchId: number | undefined, id: string | undefined) {
+export function useElder(id: string | undefined) {
   return useQuery<Person>({
-    queryKey: ['elder', churchId, id],
-    queryFn: () => unwrap(eldersApi.get(churchId!, id!)),
-    enabled: !!churchId && !!id,
+    queryKey: ['elder', id],
+    queryFn: () => unwrap(eldersApi.get(id!)),
+    enabled: !!id,
   })
 }
 
