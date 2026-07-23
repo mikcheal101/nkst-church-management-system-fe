@@ -62,7 +62,7 @@ describe('Announcements', () => {
     render(<Announcements />)
     await user.click(screen.getByText('📅 Events'))
     expect(screen.getByText('📅 Events')).toHaveClass('active')
-    expect(screen.getByText('📅 Announcements')).not.toHaveClass('active')
+    expect(screen.getByText('📢 Announcements')).not.toHaveClass('active')
   })
 
   it('opens create announcement form', async () => {
@@ -77,7 +77,7 @@ describe('Announcements', () => {
     render(<Announcements />)
     await user.click(screen.getByText('New Announcement'))
 
-    const titleInput = screen.getByDisplayValue('')
+    const titleInput = screen.getAllByDisplayValue('')[0]
     await user.type(titleInput, 'New Announcement')
 
     const textarea = document.querySelector('textarea')
@@ -102,10 +102,10 @@ describe('Announcements', () => {
     await user.click(screen.getByText('📅 Events'))
     await user.click(screen.getByText('New Event'))
 
-    const titleInput = screen.getByDisplayValue('')
+    const titleInput = screen.getAllByDisplayValue('')[0]
     await user.type(titleInput, 'New Event')
 
-    const startInput = screen.getByDisplayValue('')
+    const startInput = document.querySelector('input[type="datetime-local"]')
     if (startInput) {
       await user.type(startInput, '2024-06-01T10:00')
     }

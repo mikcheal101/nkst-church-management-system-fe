@@ -12,7 +12,7 @@ vi.mock('react-router-dom', async () => {
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({
-    user: { username: 'admin', permissions: ['can_read_members', 'can_update_members', 'can_create_members', 'can_delete_members', 'can_read_church', 'can_update_church', 'can_read_pastor', 'can_read_elders', 'can_read_deacons', 'can_update_deacons', 'can_delete_deacons', 'can_read_settings', 'can_read_roles', 'can_update_roles', 'can_delete_roles'], churchId: '1', roles: ['ADMIN'] },
+    user: { username: 'admin', permissions: ['can_read_members', 'can_update_members', 'can_create_members', 'can_delete_members', 'can_read_church', 'can_update_church', 'can_read_pastor', 'can_read_elders', 'can_read_deacons', 'can_update_deacons', 'can_delete_deacons', 'can_read_settings', 'can_read_roles', 'can_update_roles', 'can_delete_roles', 'can_read_users', 'can_update_users', 'can_read_config', 'can_update_config'], churchId: '1', roles: ['ADMIN'] },
     login: vi.fn(), logout: vi.fn(), loading: false,
   }),
   AuthProvider: ({ children }: any) => <>{children}</>,
@@ -52,7 +52,7 @@ vi.mock('../hooks/useConfig', () => ({
     data: { churchName: 'Test Church', churchAddress: '123 St', defaultCurrency: 'NGN' },
     isLoading: false,
   })),
-  useUpdateConfig: vi.fn(() => ({ mutateAsync: mockMutateAsync, isPending: false })),
+  useUpdateConfig: vi.fn(() => ({ mutate: mockMutateAsync, mutateAsync: mockMutateAsync, isPending: false })),
 }))
 
 import Settings from './Settings'
@@ -75,7 +75,7 @@ describe('Settings', () => {
     const user = userEvent.setup()
     render(<Settings />)
     await user.click(screen.getByText('settings.manageUsers'))
-    expect(screen.getByText('churchUsers.title')).toBeInTheDocument()
+    expect(screen.getByText(/churchUsers\.title/)).toBeInTheDocument()
   })
 
   it('shows roles list', () => {

@@ -2,18 +2,32 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
-import { useChurches, useAllChurches, useCreateChurch, useUpdateChurch, useDeleteChurch } from './useChurches'
+import {
+  useChurches,
+  useAllChurches,
+  useChurch,
+  useCreateChurch,
+  useUpdateChurch,
+  useDeleteChurch,
+  useSubChurches,
+  useChurchesAdminStatus,
+} from './useChurches'
 
 vi.mock('../services/api', () => ({
   churchApi: {
     list: vi.fn(),
+    get: vi.fn(),
+    getSubChurches: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
   },
+  peopleApi: {
+    hasChurchAdmin: vi.fn(),
+  },
 }))
 
-import { churchApi } from '../services/api'
+import { churchApi, peopleApi } from '../services/api'
 
 function createWrapper() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -46,6 +60,13 @@ describe('useChurches', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false))
     expect(result.current.data?.content).toHaveLength(1)
   })
+
+  it('uses default size of 10', async () => {
+    vi.mocked(churchApi.list).mockResolvedValueOnce({ data: { content: [], totalPages: 0, totalElements: 0, number: 0, size: 10, last: true, first: true, empty: true } })
+    renderHook(() => useChurches(0), { wrapper: createWrapper() })
+    await waitFor(() => expect(churchApi.list).toHaveBeenCalled())
+    expect(churchApi.list).toHaveBeenCalledWith(0, 10, undefined, undefined)
+  })
 })
 
 describe('useAllChurches', () => {
@@ -55,6 +76,29 @@ describe('useAllChurches', () => {
     await waitFor(() => expect(result.current.isLoading).toBe(false))
     expect(churchApi.list).toHaveBeenCalledWith(0, 200)
     expect(result.current.data?.content).toHaveLength(1)
+  })
+
+  it('accepts custom size', async () => {
+    vi.mocked(churchApi.list).mockResolvedValueOnce({ data: { content: [], totalPages: 0, totalElements: 0, number: 0, size: 50, last: true, first: true, empty: true } })
+    renderHook(() => useAllChurches(50), { wrapper: createWrapper() })
+    await waitFor(() => expect(churchApi.list).toHaveBeenCalled())
+    expect(churchApi.list).toHaveBeenCalledWith(0, 50)
+  })
+})
+
+describe('useChurch', () => {
+  it('fetches a single church by id', async () => {
+    vi.mocked(churchApi.get).mockResolvedValueOnce({ data: { id: 5, name: 'Test Church' } as any })
+    const { result } = renderHook(() => useChurch(5), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.data?.name).toBe('Test Church')
+    expect(churchApi.get).toHaveBeenCalledWith(5)
+  })
+
+  it('is disabled when id is null', async () => {
+    const { result } = renderHook(() => useChurch(null), { wrapper: createWrapper() })
+    expect(result.current.fetchStatus).toBe('idle')
+    expect(churchApi.get).not.toHaveBeenCalled()
   })
 })
 
@@ -68,7 +112,7 @@ describe('useCreateChurch', () => {
 })
 
 describe('useUpdateChurch', () => {
-  it('calls churchApi.update', async () => {
+  it('calls churchApi.update with id and data', async () => {
     vi.mocked(churchApi.update).mockResolvedValueOnce({ data: { id: 1 } })
     const { result } = renderHook(() => useUpdateChurch(), { wrapper: createWrapper() })
     await waitFor(async () => { await result.current.mutateAsync({ id: 1, data: { name: 'Updated' } }) })
@@ -82,5 +126,79 @@ describe('useDeleteChurch', () => {
     const { result } = renderHook(() => useDeleteChurch(), { wrapper: createWrapper() })
     await waitFor(async () => { await result.current.mutateAsync(1) })
     expect(churchApi.delete).toHaveBeenCalledWith(1)
+  })
+})
+
+describe('useSubChurches', () => {
+  it('fetches sub-churches as array', async () => {
+    vi.mocked(churchApi.getSubChurches).mockResolvedValueOnce({ data: [{ id: 2, name: 'Sub1' }] as any })
+    const { result } = renderHook(() => useSubChurches(1), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.data).toHaveLength(1)
+    expect(churchApi.getSubChurches).toHaveBeenCalledWith(1)
+  })
+
+  it('is disabled when id is null', () => {
+    const { result } = renderHook(() => useSubChurches(null), { wrapper: createWrapper() })
+    expect(result.current.fetchStatus).toBe('idle')
+    expect(churchApi.getSubChurches).not.toHaveBeenCalled()
+  })
+
+  it('extracts content from paginated response', async () => {
+    vi.mocked(churchApi.getSubChurches).mockResolvedValueOnce({ data: { content: [{ id: 3, name: 'Sub2' }] } as any })
+    const { result } = renderHook(() => useSubChurches(1), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.data).toHaveLength(1)
+    expect(result.current.data![0].name).toBe('Sub2')
+  })
+
+  it('extracts from nested data.content', async () => {
+    vi.mocked(churchApi.getSubChurches).mockResolvedValueOnce({ data: { data: { content: [{ id: 4, name: 'Nested' }] } } as any })
+    const { result } = renderHook(() => useSubChurches(1), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.data).toHaveLength(1)
+    expect(result.current.data![0].name).toBe('Nested')
+  })
+
+  it('extracts from nested data array', async () => {
+    vi.mocked(churchApi.getSubChurches).mockResolvedValueOnce({ data: { data: [{ id: 5, name: 'Arr' }] } as any })
+    const { result } = renderHook(() => useSubChurches(1), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.data).toHaveLength(1)
+    expect(result.current.data![0].name).toBe('Arr')
+  })
+
+  it('returns empty array for unrecognized shape', async () => {
+    vi.mocked(churchApi.getSubChurches).mockResolvedValueOnce({ data: null as any })
+    const { result } = renderHook(() => useSubChurches(1), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.data).toEqual([])
+  })
+})
+
+describe('useChurchesAdminStatus', () => {
+  it('returns a map of admin statuses', async () => {
+    vi.mocked(peopleApi.hasChurchAdmin).mockResolvedValueOnce({ data: true } as any)
+    vi.mocked(peopleApi.hasChurchAdmin).mockResolvedValueOnce({ data: false } as any)
+    const { result } = renderHook(() => useChurchesAdminStatus([1, 2]), { wrapper: createWrapper() })
+    await waitFor(() => {
+      expect(result.current.size).toBe(2)
+    })
+    expect(result.current.get(1)).toBe(true)
+    expect(result.current.get(2)).toBe(false)
+  })
+
+  it('returns empty map for empty ids', () => {
+    const { result } = renderHook(() => useChurchesAdminStatus([]), { wrapper: createWrapper() })
+    expect(result.current.size).toBe(0)
+  })
+
+  it('defaults to false when data is null', async () => {
+    vi.mocked(peopleApi.hasChurchAdmin).mockResolvedValueOnce({ data: null } as any)
+    const { result } = renderHook(() => useChurchesAdminStatus([1]), { wrapper: createWrapper() })
+    await waitFor(() => {
+      expect(result.current.size).toBe(1)
+    })
+    expect(result.current.get(1)).toBe(false)
   })
 })

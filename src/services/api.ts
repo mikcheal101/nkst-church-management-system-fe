@@ -624,6 +624,13 @@ export const eldersApi = {
   async delete(id: string) {
     return request(`/api/v1/elders/${id}`, { method: 'DELETE' }, CHURCH_API_BASE)
   },
+  search(query: string, page?: number, size?: number) {
+    const qs = new URLSearchParams()
+    qs.set('query', query)
+    if (page !== undefined) qs.set('page', page.toString())
+    if (size !== undefined) qs.set('size', size.toString())
+    return request<SpringPage<ElderResponse>>(`/api/v1/elders/search?${qs.toString()}`, {}, CHURCH_API_BASE)
+  },
 }
 
 // ─── Deacons ───

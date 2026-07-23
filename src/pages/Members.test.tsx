@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 vi.mock('react-i18next', () => ({
@@ -21,7 +21,7 @@ vi.mock('../context/AuthContext', () => ({
 const mockMutateAsync = vi.fn().mockResolvedValue(undefined)
 
 vi.mock('../hooks/usePeople', () => ({
-  usePeopleList: () => ({
+  usePeopleList: vi.fn(() => ({
     data: {
       content: [
         { id: 1, firstName: 'John', lastName: 'Doe', middleName: 'M', emailAddress: 'john@test.com', tel: '1234567', gender: 'Male', address: '123 St', baptised: true, admin: false, church: { id: 1, name: 'Test Church' } },
@@ -31,7 +31,7 @@ vi.mock('../hooks/usePeople', () => ({
       totalElements: 24,
     },
     isLoading: false,
-  }),
+  })),
   useCreatePerson: () => ({ mutateAsync: mockMutateAsync, isPending: false }),
   useUpdatePerson: () => ({ mutateAsync: mockMutateAsync, isPending: false }),
   useDeletePerson: () => ({ mutateAsync: mockMutateAsync, isPending: false }),
@@ -44,9 +44,21 @@ vi.mock('../hooks/useChurches', () => ({
 }))
 
 import Members from './Members'
+import { usePeopleList } from '../hooks/usePeople'
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(usePeopleList).mockReturnValue({
+    data: {
+      content: [
+        { id: 1, firstName: 'John', lastName: 'Doe', middleName: 'M', emailAddress: 'john@test.com', tel: '1234567', gender: 'Male', address: '123 St', baptised: true, admin: false, church: { id: 1, name: 'Test Church' } },
+        { id: 2, firstName: 'Jane', lastName: 'Smith', middleName: '', emailAddress: 'jane@test.com', tel: '9876543', gender: 'Female', address: '456 Ave', baptised: false, admin: false, church: { id: 2, name: 'Other Church' } },
+      ],
+      totalPages: 2,
+      totalElements: 24,
+    },
+    isLoading: false,
+  } as any)
 })
 
 describe('Members', () => {
@@ -60,7 +72,6 @@ describe('Members', () => {
   })
 
   it('shows empty state when no members', async () => {
-    const { usePeopleList } = await import('../hooks/usePeople')
     vi.mocked(usePeopleList).mockReturnValue({
       data: { content: [], totalPages: 0, totalElements: 0 },
       isLoading: false,
@@ -72,7 +83,6 @@ describe('Members', () => {
   })
 
   it('shows loading state', async () => {
-    const { usePeopleList } = await import('../hooks/usePeople')
     vi.mocked(usePeopleList).mockReturnValue({
       data: undefined,
       isLoading: true,
@@ -219,5 +229,3 @@ describe('Members', () => {
     }
   })
 })
-
-import { fireEvent } from '@testing-library/react'

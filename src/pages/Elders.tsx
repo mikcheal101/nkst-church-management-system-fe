@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { useEldersList, useCreateElder, useDeleteElder } from '../hooks/usePeople'
 import { useAuth } from '../context/AuthContext'
-import { peopleApi, type Person } from '../services/api'
+import { eldersApi, type Person } from '../services/api'
 import { unwrap } from '../hooks/useApi'
 import ConfirmDialog from '../shared/components/ConfirmDialog'
 
@@ -252,7 +252,7 @@ function AddElderModal({ onClose, onAdded }: { onClose: () => void; onAdded: () 
     if (!search.trim()) return
     setSearching(true)
     try {
-      const data = await unwrap(peopleApi.search(search.trim()))
+      const data = await unwrap(eldersApi.search(search.trim()))
       const list = 'content' in data ? data.content : data
       setResults(list)
       setSearched(true)

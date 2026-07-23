@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ForgotPassword from './ForgotPassword'
 
@@ -27,6 +27,10 @@ vi.mock('../components/AuthLayout', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('ForgotPassword', () => {
@@ -72,12 +76,11 @@ describe('ForgotPassword', () => {
 
   it('navigates to reset-password after delay', async () => {
     vi.useFakeTimers()
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     mockMutateAsync.mockResolvedValueOnce({})
     render(<ForgotPassword />)
 
-    await user.type(screen.getByLabelText('auth.phoneNumber'), '+2348012345678')
-    await user.click(screen.getByText('auth.sendOtp'))
+    fireEvent.change(screen.getByLabelText('auth.phoneNumber'), { target: { value: '+2348012345678' } })
+    fireEvent.click(screen.getByText('auth.sendOtp'))
 
     await vi.waitFor(() => {
       expect(screen.getByText('auth.otpSent')).toBeInTheDocument()
@@ -86,7 +89,6 @@ describe('ForgotPassword', () => {
     vi.advanceTimersByTime(1500)
 
     expect(mockNavigate).toHaveBeenCalledWith('/reset-password?phone=%2B2348012345678')
-    vi.useRealTimers()
   })
 
   it('shows error on mutation failure', async () => {
