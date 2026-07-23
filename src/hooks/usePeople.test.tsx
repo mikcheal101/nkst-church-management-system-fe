@@ -3,16 +3,18 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import {
-  usePeopleList, useCreatePerson, useUpdatePerson, useDeletePerson,
+  usePastorRoles, usePeopleList, useChurchMembers, usePerson,
+  useCreatePerson, useUpdatePerson, useDeletePerson,
   usePastorsList, usePastor, useCreatePastor, useUpdatePastor, useDeletePastor,
-  useEldersList, useCreateElder, useDeleteElder,
-  useDeaconsList, useCreateDeacon, useUpdateDeacon, useDeleteDeacon,
+  useEldersList, useElder, useCreateElder, useDeleteElder,
+  useDeaconsList, useDeacon, useCreateDeacon, useUpdateDeacon, useDeleteDeacon,
   useMakeChurchAdmin,
 } from './usePeople'
 
 vi.mock('../services/api', () => ({
   peopleApi: {
     list: vi.fn(),
+    get: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
@@ -44,7 +46,7 @@ vi.mock('../services/api', () => ({
   },
 }))
 
-import { peopleApi, pastorsApi, eldersApi, deaconsApi } from '../services/api'
+import { peopleApi, pastorsApi, eldersApi, deaconsApi, pastorRolesApi } from '../services/api'
 
 function createWrapper() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -54,6 +56,90 @@ function createWrapper() {
 }
 
 beforeEach(() => { vi.clearAllMocks() })
+
+describe('usePastorRoles', () => {
+  it('fetches pastor roles', async () => {
+    vi.mocked(pastorRolesApi.list).mockResolvedValueOnce({ data: [{ id: 1, name: 'Senior Pastor' }] })
+    const { result } = renderHook(() => usePastorRoles(), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.data).toEqual([{ id: 1, name: 'Senior Pastor' }])
+  })
+
+  it('throws on error response', async () => {
+    vi.mocked(pastorRolesApi.list).mockResolvedValueOnce({ error: 'fail' })
+    const { result } = renderHook(() => usePastorRoles(), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isError).toBe(true))
+    expect(result.current.error?.message).toBe('fail')
+  })
+
+  it('returns empty array when data is null', async () => {
+    vi.mocked(pastorRolesApi.list).mockResolvedValueOnce({ data: undefined })
+    const { result } = renderHook(() => usePastorRoles(), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.data).toEqual([])
+  })
+})
+
+describe('useChurchMembers', () => {
+  it('fetches members for a church', async () => {
+    vi.mocked(peopleApi.list).mockResolvedValueOnce({ data: { content: [{ id: 'm1', firstName: 'Alice' }], totalElements: 1, totalPages: 1 } })
+    const { result } = renderHook(() => useChurchMembers(5), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(peopleApi.list).toHaveBeenCalledWith({ churchId: '5' })
+  })
+
+  it('is disabled when churchId is null', () => {
+    const { result } = renderHook(() => useChurchMembers(null), { wrapper: createWrapper() })
+    expect(result.current.fetchStatus).toBe('idle')
+  })
+})
+
+describe('usePerson', () => {
+  it('fetches a single person by id', async () => {
+    vi.mocked(peopleApi.get).mockResolvedValueOnce({ data: { id: 'p1', firstName: 'John' } })
+    const { result } = renderHook(() => usePerson('p1'), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.data?.firstName).toBe('John')
+  })
+
+  it('is disabled when id is undefined', () => {
+    const { result } = renderHook(() => usePerson(undefined), { wrapper: createWrapper() })
+    expect(result.current.fetchStatus).toBe('idle')
+    expect(peopleApi.get).not.toHaveBeenCalled()
+  })
+})
+
+describe('useElder', () => {
+  it('fetches a single elder by id', async () => {
+    vi.mocked(eldersApi.get).mockResolvedValueOnce({ data: { id: 'e1', firstName: 'Elder John' } })
+    const { result } = renderHook(() => useElder('e1'), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.data?.firstName).toBe('Elder John')
+    expect(eldersApi.get).toHaveBeenCalledWith('e1')
+  })
+
+  it('is disabled when id is undefined', () => {
+    const { result } = renderHook(() => useElder(undefined), { wrapper: createWrapper() })
+    expect(result.current.fetchStatus).toBe('idle')
+    expect(eldersApi.get).not.toHaveBeenCalled()
+  })
+})
+
+describe('useDeacon', () => {
+  it('fetches a single deacon by id', async () => {
+    vi.mocked(deaconsApi.get).mockResolvedValueOnce({ data: { id: 'd1', firstName: 'Deacon Paul' } })
+    const { result } = renderHook(() => useDeacon('d1'), { wrapper: createWrapper() })
+    await waitFor(() => expect(result.current.isLoading).toBe(false))
+    expect(result.current.data?.firstName).toBe('Deacon Paul')
+    expect(deaconsApi.get).toHaveBeenCalledWith('d1')
+  })
+
+  it('is disabled when id is undefined', () => {
+    const { result } = renderHook(() => useDeacon(undefined), { wrapper: createWrapper() })
+    expect(result.current.fetchStatus).toBe('idle')
+    expect(deaconsApi.get).not.toHaveBeenCalled()
+  })
+})
 
 describe('usePeopleList', () => {
   it('fetches people', async () => {

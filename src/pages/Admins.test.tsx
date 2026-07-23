@@ -46,10 +46,31 @@ vi.mock('../hooks/useAuth', () => ({
 
 import Admins from './Admins'
 import { usePeopleList } from '../hooks/usePeople'
-import { useUsers, useAssignRole, useRevokeRole } from '../hooks/useAuth'
+import { useUsers, useAssignRole, useRevokeRole, useRegister } from '../hooks/useAuth'
 
 beforeEach(() => {
-  vi.clearAllMocks()
+  vi.resetAllMocks()
+  mockMutateAsync.mockResolvedValue(undefined)
+  vi.mocked(usePeopleList).mockReturnValue({
+    data: {
+      content: [
+        { id: 1, firstName: 'John', lastName: 'Doe', middleName: '', tel: '1234567', church: { id: 1, name: 'Grace Church' }, userId: 'u1', phoneNumber: '1234567' },
+        { id: 2, firstName: 'Jane', lastName: 'Smith', middleName: '', tel: '9876543', church: { id: 2, name: 'Hope Church' }, userId: null, phoneNumber: '9876543' },
+      ],
+      totalPages: 1,
+      totalElements: 2,
+    },
+    isLoading: false,
+  } as any)
+  vi.mocked(useUsers).mockReturnValue({
+    data: [
+      { id: 'u1', username: 'admin', roles: ['CHURCH_ADMIN'], status: 'active' },
+    ],
+    isLoading: false,
+  } as any)
+  vi.mocked(useAssignRole).mockReturnValue({ mutateAsync: mockMutateAsync, isPending: false } as any)
+  vi.mocked(useRevokeRole).mockReturnValue({ mutateAsync: mockMutateAsync, isPending: false } as any)
+  vi.mocked(useRegister).mockReturnValue({ mutateAsync: mockMutateAsync, isPending: false } as any)
 })
 
 describe('Admins', () => {

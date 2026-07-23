@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ResetPassword from './ResetPassword'
 
@@ -31,11 +31,6 @@ vi.mock('../components/AuthLayout', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.useFakeTimers()
-})
-
-afterEach(() => {
-  vi.useRealTimers()
 })
 
 describe('ResetPassword', () => {
@@ -45,47 +40,47 @@ describe('ResetPassword', () => {
     expect(screen.getByLabelText('auth.otpCode')).toBeInTheDocument()
     expect(screen.getByLabelText('auth.newPassword')).toBeInTheDocument()
     expect(screen.getByLabelText('auth.confirmNewPassword')).toBeInTheDocument()
-    expect(screen.getByText('auth.resetPassword')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'auth.resetPassword' })).toBeInTheDocument()
   })
 
   it('shows error when required fields empty', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const user = userEvent.setup()
     render(<ResetPassword />)
 
-    await user.click(screen.getByText('auth.resetPassword'))
+    await user.click(screen.getByRole('button', { name: 'auth.resetPassword' }))
 
     expect(screen.getByText('validation.requiredFields')).toBeInTheDocument()
     expect(mockMutateAsync).not.toHaveBeenCalled()
   })
 
   it('shows error when password < 8 chars', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const user = userEvent.setup()
     render(<ResetPassword />)
 
     await user.type(screen.getByLabelText('auth.phoneNumber'), '+2348012345678')
     await user.type(screen.getByLabelText('auth.otpCode'), '123456')
     await user.type(screen.getByLabelText('auth.newPassword'), 'short')
     await user.type(screen.getByLabelText('auth.confirmNewPassword'), 'short')
-    await user.click(screen.getByText('auth.resetPassword'))
+    await user.click(screen.getByRole('button', { name: 'auth.resetPassword' }))
 
     expect(screen.getByText('validation.passwordMinLength')).toBeInTheDocument()
   })
 
   it('shows error when passwords don\'t match', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const user = userEvent.setup()
     render(<ResetPassword />)
 
     await user.type(screen.getByLabelText('auth.phoneNumber'), '+2348012345678')
     await user.type(screen.getByLabelText('auth.otpCode'), '123456')
     await user.type(screen.getByLabelText('auth.newPassword'), 'longpassword')
     await user.type(screen.getByLabelText('auth.confirmNewPassword'), 'differentpwd')
-    await user.click(screen.getByText('auth.resetPassword'))
+    await user.click(screen.getByRole('button', { name: 'auth.resetPassword' }))
 
     expect(screen.getByText('validation.passwordMismatch')).toBeInTheDocument()
   })
 
   it('calls mutation on valid submit', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const user = userEvent.setup()
     mockMutateAsync.mockResolvedValueOnce({})
     render(<ResetPassword />)
 
@@ -93,7 +88,7 @@ describe('ResetPassword', () => {
     await user.type(screen.getByLabelText('auth.otpCode'), '123456')
     await user.type(screen.getByLabelText('auth.newPassword'), 'newpassword')
     await user.type(screen.getByLabelText('auth.confirmNewPassword'), 'newpassword')
-    await user.click(screen.getByText('auth.resetPassword'))
+    await user.click(screen.getByRole('button', { name: 'auth.resetPassword' }))
 
     expect(mockMutateAsync).toHaveBeenCalledWith({
       phoneNumber: '+2348012345678',
@@ -103,7 +98,7 @@ describe('ResetPassword', () => {
   })
 
   it('shows success message after reset', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const user = userEvent.setup()
     mockMutateAsync.mockResolvedValueOnce({})
     render(<ResetPassword />)
 
@@ -111,7 +106,7 @@ describe('ResetPassword', () => {
     await user.type(screen.getByLabelText('auth.otpCode'), '123456')
     await user.type(screen.getByLabelText('auth.newPassword'), 'newpassword')
     await user.type(screen.getByLabelText('auth.confirmNewPassword'), 'newpassword')
-    await user.click(screen.getByText('auth.resetPassword'))
+    await user.click(screen.getByRole('button', { name: 'auth.resetPassword' }))
 
     await vi.waitFor(() => {
       expect(screen.getByText('auth.resetPasswordSuccess')).toBeInTheDocument()
@@ -119,29 +114,40 @@ describe('ResetPassword', () => {
   })
 
   it('redirects to /login after delay', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const user = userEvent.setup()
     mockMutateAsync.mockResolvedValueOnce({})
-    const assignSpy = vi.spyOn(window.location, 'assign').mockImplementation(() => {})
+    const assignSpy = vi.fn()
+    const originalDescriptor = Object.getOwnPropertyDescriptor(window, 'location')
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { assign: assignSpy, href: '', origin: '', pathname: '', search: '', hash: '', host: '', hostname: '', port: '', protocol: '', reload: vi.fn(), replace: vi.fn() },
+    })
+    const setTimeoutSpy = vi.spyOn(global, 'setTimeout')
     render(<ResetPassword />)
 
     await user.type(screen.getByLabelText('auth.phoneNumber'), '+2348012345678')
     await user.type(screen.getByLabelText('auth.otpCode'), '123456')
     await user.type(screen.getByLabelText('auth.newPassword'), 'newpassword')
     await user.type(screen.getByLabelText('auth.confirmNewPassword'), 'newpassword')
-    await user.click(screen.getByText('auth.resetPassword'))
+    await user.click(screen.getByRole('button', { name: 'auth.resetPassword' }))
 
     await vi.waitFor(() => {
       expect(screen.getByText('auth.resetPasswordSuccess')).toBeInTheDocument()
     })
 
-    vi.advanceTimersByTime(2000)
+    const redirectCall = setTimeoutSpy.mock.calls.find(([, delay]) => delay === 2000)
+    expect(redirectCall).toBeTruthy()
+    ;(redirectCall![0] as Function)()
 
     expect(assignSpy).toHaveBeenCalledWith('/login')
-    assignSpy.mockRestore()
+    setTimeoutSpy.mockRestore()
+    if (originalDescriptor) {
+      Object.defineProperty(window, 'location', originalDescriptor)
+    }
   })
 
   it('shows error on mutation failure', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const user = userEvent.setup()
     mockMutateAsync.mockRejectedValueOnce(new Error('Reset failed'))
     render(<ResetPassword />)
 
@@ -149,7 +155,7 @@ describe('ResetPassword', () => {
     await user.type(screen.getByLabelText('auth.otpCode'), '123456')
     await user.type(screen.getByLabelText('auth.newPassword'), 'newpassword')
     await user.type(screen.getByLabelText('auth.confirmNewPassword'), 'newpassword')
-    await user.click(screen.getByText('auth.resetPassword'))
+    await user.click(screen.getByRole('button', { name: 'auth.resetPassword' }))
 
     await vi.waitFor(() => {
       expect(screen.getByText('Reset failed')).toBeInTheDocument()

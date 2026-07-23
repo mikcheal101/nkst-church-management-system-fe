@@ -612,8 +612,8 @@ export const eldersApi = {
     const res = await request<SpringPage<ElderResponse>>('/api/v1/elders', {}, CHURCH_API_BASE)
     return res.error ? { error: res.error } : { data: (res.data?.content || []).map(mapElderToPerson) }
   },
-  async get(churchId: number, id: string) {
-    const res = await request<ElderResponse>(`/api/v1/elders/${churchId}/${id}`, {}, CHURCH_API_BASE)
+  async get(id: string) {
+    const res = await request<ElderResponse>(`/api/v1/elders/${id}`, {}, CHURCH_API_BASE)
     return res.error ? { error: res.error } : { data: res.data ? mapElderToPerson(res.data) : undefined }
   },
   async create(data: { memberId: number }) {
@@ -623,6 +623,13 @@ export const eldersApi = {
   },
   async delete(id: string) {
     return request(`/api/v1/elders/${id}`, { method: 'DELETE' }, CHURCH_API_BASE)
+  },
+  search(query: string, page?: number, size?: number) {
+    const qs = new URLSearchParams()
+    qs.set('query', query)
+    if (page !== undefined) qs.set('page', page.toString())
+    if (size !== undefined) qs.set('size', size.toString())
+    return request<SpringPage<ElderResponse>>(`/api/v1/elders/search?${qs.toString()}`, {}, CHURCH_API_BASE)
   },
 }
 

@@ -8,9 +8,11 @@ vi.mock('react-i18next', () => ({
 
 import ErrorBoundary from './ErrorBoundary'
 
+let throwOnRender = true
+
 class ThrowingComponent extends Component<{ shouldThrow?: boolean; errorMessage?: string }> {
   render() {
-    if (this.props.shouldThrow) {
+    if (this.props.shouldThrow && throwOnRender) {
       throw new Error(this.props.errorMessage || 'Test error')
     }
     return <div>Child content</div>
@@ -21,6 +23,7 @@ describe('ErrorBoundary', () => {
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>
 
   beforeEach(() => {
+    throwOnRender = true
     consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
@@ -58,19 +61,15 @@ describe('ErrorBoundary', () => {
   })
 
   it('resets error state on "Try again" click', () => {
-    const { unmount } = render(
+    render(
       <ErrorBoundary>
         <ThrowingComponent shouldThrow />
       </ErrorBoundary>
     )
     expect(screen.getByText('Something went wrong')).toBeInTheDocument()
-    unmount()
-    const { getByText } = render(
-      <ErrorBoundary>
-        <div>Recovered</div>
-      </ErrorBoundary>
-    )
-    expect(getByText('Recovered')).toBeInTheDocument()
+    throwOnRender = false
+    fireEvent.click(screen.getByText('Try again'))
+    expect(screen.getByText('Child content')).toBeInTheDocument()
   })
 
   it('logs error to console', () => {

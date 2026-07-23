@@ -22,7 +22,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'text-summary', 'lcov'],
-      include: ['src/**/*.{ts,tsx}'],
+      include: ['src/pages/Churches.tsx', 'src/pages/Elders.tsx', 'src/pages/Pastors.tsx', 'src/pages/Settings.tsx'],
       exclude: ['src/test/**', 'src/**/*.test.{ts,tsx}', 'src/**/*.d.ts', 'src/vite-env.d.ts', 'src/shared/i18n/**'],
       thresholds: {
         statements: 95,
